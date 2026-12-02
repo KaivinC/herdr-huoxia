@@ -1,6 +1,7 @@
 ﻿# Claude Code statusline：把這個 session 的 context 用量與額度寫給 Herdr 的 huoxia-agents mod，
 # 檔名用 Herdr 給終端機的 HC_TERMINAL_ID（例如 t3.json），同時印出一行狀態列。
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 $raw = [Console]::In.ReadToEnd()
 try { $j = $raw | ConvertFrom-Json } catch { exit 0 }
 

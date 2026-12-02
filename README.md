@@ -2,6 +2,8 @@
 
 把 [Herdr](https://herdr.dev) 桌面版變成《活俠傳》的樣子：水墨背景、角色立繪當 Agent 頭像，Agent 做完事時由角色跳出對話框報信。
 
+![活俠傳 Herdr](preview.png)
+
 > 本專案中所有圖片資產皆歸原始開發者**鳥熊**所有。這是非官方、非商業的同人作品，圖片取自 [LoM-wiki](https://github.com/Mr-Smilin/LoM-wiki)。
 
 ## 安裝
