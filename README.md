@@ -29,9 +29,11 @@ Agent 卡片上的兩條：**時限**＝Claude 5 小時額度剩多少（旁邊�
 ```json
 "statusLine": {
   "type": "command",
-  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\<你>\\.config\\herdr-app\\mods\\huoxia-agents\\statusline.ps1\""
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/<你>/.config/herdr-app/mods/huoxia-agents/statusline.ps1"
 }
 ```
+
+路徑請用 `/`：有裝 Git for Windows 時，Claude Code 會用 Git Bash 跑 statusline，`\` 會被吃掉。
 
 Linux／macOS（含遠端機器，需要 jq）：把 `mods/huoxia-agents/statusline.sh` 放到那台的 `~/.config/herdr-app/data/huoxia/`，statusline 指向它：
 
