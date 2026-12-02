@@ -120,7 +120,8 @@ export class PaneHead {
     // 血條區：導引線墊底，上面 HP（粗、橘紅）＋數字，下面氣力（細、銀）＋數字。
     const bars = div().relative().flex_1().min_w(0).h_full().overflow_hidden()  // 其餘約 70%
       .child(guideLine())
-      .child(div().absolute().left(18).right(0).top(7).child(gaugeRows(hp, hpText, qi, qiText, { hpH: 10, qiH: 4, size: 11 })));
+      // 左端對齊導引線斜線的底部（guideLine 的 2.5%），右端往左留 48px
+      .child(div().absolute().left("2.5%").right(48).top(7).child(gaugeRows(hp, hpText, qi, qiText, { hpH: 10, qiH: 4, size: 11 })));
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
