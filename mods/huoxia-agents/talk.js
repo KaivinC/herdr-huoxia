@@ -4,11 +4,13 @@
 // huoxia-toast 認得這個 title 就把 body 當台詞；Herdr 自己那則「X finished / needs you」則被它藏起來。
 // 為什麼不直接在通知裡跑：從 Herdr 叫 claude 約 6 秒，通知只停約 5 秒，會跟著通知一起被取消。
 // 寫不出來（錯誤或超過 15 秒）就發固定句，保證不漏報。每次結果記在 data/huoxia/talk-last.json。
+// 「活俠傳：報信設定」（talkset.js）可以關掉報信、改用固定句（不呼叫 Claude）或換模型。
 
 import { exec, hc, home, appHome, notify, openOverlay, shared } from "herdr";
 import * as fs from "fs/promises";
 import { CHARS } from "./chars.js";
 import { PERSONA } from "./persona.js";
+import { talkSettings } from "./talkset.js";
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
 
@@ -74,12 +76,14 @@ export async function writeTalk(agent, key, status) {
   const started = Date.now();
   const terminal = agent.address;
   const where = clean(agent.title) || agent.tab_name || agent.space_name || "";
+  const set = talkSettings();
+  if (!set.on) return;
   let line = null, info = {};
-  try {
+  if (set.source === "ai") try {
     const r = await hc(["read", terminal, "--lines", "60"]);
     const tail = (r.stdout ?? "").slice(-2500);
     const ask = `工作名稱：${where || "（無）"}\n結果：${status === "done" ? "做完了" : "卡住了，需要趙活回話"}\n終端機最後內容：\n----\n${tail}\n----\n現在，只說出你要對趙活說的那一句話：`;
-    const out = await claude(["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask],
+    const out = await claude(["-p", "--model", set.model || "haiku", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask],
       { cwd: `${appHome()}/data/huoxia`, timeout: 15000 });
     line = out.code === 0 ? tidy(out.stdout, key) : null;
     info = { code: out.code, raw: (out.stdout ?? "").slice(0, 200), stderr: (out.stderr ?? "").slice(0, 300) };

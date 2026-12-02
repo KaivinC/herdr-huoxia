@@ -18,6 +18,7 @@
 | 換角色各狀態的表情 | `Ctrl+Shift+P` →「活俠傳：換表情」 |
 | 換背景 | 點側欄左上的日期，或 `Ctrl+Shift+P` →「活俠傳：換背景」 |
 | 看報信長什麼樣 | `Ctrl+Shift+P` →「活俠傳：預覽報信」 |
+| 報信要不要用 Claude 寫、用哪個模型、關掉 | `Ctrl+Shift+P` →「活俠傳：報信設定」 |
 | 跳到報信的 Agent | 點對話框，或按「前往」 |
 
 Agent 卡片上的兩條：**時限**＝Claude 5 小時額度剩多少（旁邊是重置倒數），**氣力**＝這個 session 的 context 還剩多少。
@@ -43,7 +44,11 @@ Linux／macOS（含遠端機器，需要 jq）：把 `mods/huoxia-agents/statusl
 
 已經有自己的 statusline 的話，用 `HUOXIA_STATUSLINE_NEXT="bash 舊的.sh" bash …/statusline.sh` 串接，原本的照常顯示。遠端 Agent 的用量會透過 Herdr 從那台機器讀回來。
 
-**報信台詞**：有裝 Claude Code（`~/.local/bin/claude`）的話，角色會用 Haiku 依自己的個性寫一句；沒裝就用固定句。每則會用到一點額度。
+**報信台詞（會呼叫本機 Claude Code）**：Agent 功成或求援時，預設會在**這台電腦**上執行 `claude -p --model haiku`。它會把該 Agent 終端機最後 60 行（遠端 Agent 也一樣）交給 Claude，用角色的個性寫一句台詞。
+
+- 每則報信都會用到你 Claude 帳號的一點額度，約 5 秒才跳出來。
+- 找不到 `claude`（`~/.local/bin/claude`）或寫不出來時，改用固定句。
+- 不想送出終端機內容或花額度：`Ctrl+Shift+P` →「活俠傳：報信設定」，可以改成**固定句**（不呼叫 Claude）、換模型（Haiku／Sonnet），或整個關掉報信。
 
 ## License
 

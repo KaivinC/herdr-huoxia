@@ -10,6 +10,7 @@ import { PaneHead } from "./pane.js";
 import { gaugePair, hoursLeft } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
 import { readUsageMany } from "./usage.js";
+import { talkSettingsView } from "./talkset.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -47,6 +48,7 @@ export default class HuoxiaAgents extends View {
       this.head.init(_props, cx);
       return;
     }
+    if (props()?.talkSettings) return;
     this.tab = "girls";
     if (props()?.picker) {
       const cur = (shared("huoxia.chars") ?? {})[props().address];
@@ -61,6 +63,10 @@ export default class HuoxiaAgents extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        if (c === "talk-settings") {
+          openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 440, props: { talkSettings: true } });
+          continue;
+        }
         if (c !== "preview") continue;
         const list = agents();
         const a = list.find((x) => x.focused) ?? list[0];
@@ -227,6 +233,7 @@ export default class HuoxiaAgents extends View {
     if (this.head) return this.head.render(cx);
     const t = theme();
     if (props()?.picker) return this.picker(t);
+    if (props()?.talkSettings) return talkSettingsView();
     let list = [...agents()].sort((x, y) => (RANK[y.status] ?? 0) - (RANK[x.status] ?? 0) || y.seq - x.seq);
     setAgentOrder(list.map((a) => a.address));
     const map = this.assign(list);
