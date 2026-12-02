@@ -1,0 +1,1 @@
+{ "place": "none", "title": "換背景", "overlay": { "width": 580, "height": 460 }, "palette": [{ "title": "活俠傳：換背景", "command": "mod.open", "args": { "name": "huoxia-bg" }, "words": "background wallpaper 背景 桌布" }] }

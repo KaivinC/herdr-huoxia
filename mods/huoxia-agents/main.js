@@ -1,0 +1,280 @@
+// 活俠傳風格的 Agent 列表：角色頭像、session 名稱、時限（額度）與氣力（session token）兩條。
+// 點卡片 → 跳到那個 pane；點頭像 → 選角色（女角／男角），選好記在 shared("huoxia.chars")。
+// 用量資料來自 data/huoxia/usage/<terminal>.json（Claude Code statusline 寫入，見 statusline.ps1）。
+
+import { View, div, image } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { agents, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
+import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
+import { PaneHead } from "./pane.js";
+import { gaugePair, hoursLeft } from "./hud.js";
+import { writeTalk, say } from "./talk.js";
+
+const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
+const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+const ROTATION = [...GIRLS, ...BOYS];
+
+// 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
+const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
+const fmtK = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
+
+function avatar(key, status, box, t, dim) {
+  const c = CHARS[key];
+  const r = crop(key, box, status);
+  return div()
+    .relative()
+    .size(box)
+    .flex_none()
+    .overflow_hidden()
+    .bg(c.tile)
+    .border(1)
+    .border_color(t.input)
+    .child(image(sprite(key, status)).absolute().left(r.left).top(r.top).w(r.w).h(r.h))
+    .when(dim, (el) => el.child(div().absolute().inset_0().bg("#0c0f14a0")));
+}
+
+function bar(t, pct, color, height) {
+  const p = Math.max(0, Math.min(100, pct ?? 0));
+  return div().flex_1().h(height).bg(t.border + "aa").child(div().h_full().w(`${p}%`).bg(color));
+}
+
+export default class HuoxiaAgents extends View {
+  init(_props, cx) {
+    // 當作窗格名牌用（layout 的 pane header）：交給 pane.js。
+    if (props()?.pane) {
+      this.head = new PaneHead();
+      this.head.init(_props, cx);
+      return;
+    }
+    this.tab = "girls";
+    if (props()?.picker) {
+      const cur = (shared("huoxia.chars") ?? {})[props().address];
+      if (cur && CHARS[cur]?.group === "boys") this.tab = "boys";
+      return;
+    }
+    this.usage = {};
+    this.lastStatus = {}; // 上次看到的狀態，用來抓「剛變成功成／求援」的那一刻
+    if (checking()) return;
+    this.talking = true;
+    // 「活俠傳：預覽報信」：不用等 agent 做完，直接秀一則對話框（停 60 秒，點掉就關）。
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c !== "preview") continue;
+        const list = agents();
+        const a = list.find((x) => x.focused) ?? list[0];
+        const map = shared("huoxia.chars") ?? {};
+        const key = (a && map[a.address]) || "girl_2";
+        const blocked = (this.previewN = (this.previewN ?? 0) + 1) % 2 === 0;
+        say(a?.address ?? null, key, blocked ? "blocked" : "done",
+          blocked ? "這是求援時的樣子：我卡在一個問題上，等你回話。" : "這是功成時的樣子：交代的活兒做完了，回來看看吧。", 60000);
+      }
+    });
+    this.refresh(cx);
+    cx.timer.every(8000, (cx) => this.refresh(cx));
+  }
+
+  refresh(cx) {
+    cx.spawn(async (cx) => {
+      const next = {};
+      for (const a of agents()) {
+        if (a.address.includes("/")) continue; // 別台機器的 agent 暫時沒有用量資料
+        try {
+          const txt = await readTextFile(`${appHome()}/data/huoxia/usage/${a.address}.json`);
+          if (txt) next[a.address] = JSON.parse(txt);
+        } catch {}
+      }
+      this.usage = next;
+      cx.notify();
+    });
+  }
+
+  // 沒選過角色的 agent 依序輪流分配；選過的記住。
+  assign(list) {
+    const map = { ...(shared("huoxia.chars") ?? {}) };
+    let changed = false;
+    for (const a of list) {
+      if (map[a.address] && CHARS[map[a.address]]) continue;
+      const used = new Set(Object.values(map));
+      map[a.address] = ROTATION.find((k) => !used.has(k)) ?? ROTATION[Object.keys(map).length % ROTATION.length];
+      changed = true;
+    }
+    if (changed) setShared("huoxia.chars", map);
+    return map;
+  }
+
+  picker(t) {
+    const { address, session, overlay } = props();
+    const map = shared("huoxia.chars") ?? {};
+    const cur = map[address];
+    const keys = this.tab === "girls" ? GIRLS : BOYS;
+    const tabBtn = (id, label) =>
+      div()
+        .id(`tab-${id}`)
+        .px(12)
+        .py(3)
+        .text_size(13)
+        .cursor_pointer()
+        .when(this.tab === id, (el) => el.bg(t.accent).text_color(t.accent_foreground))
+        .when(this.tab !== id, (el) => el.text_color(t.foreground).hover((s) => s.bg(t.hover)))
+        .on_click((_e, cx) => { this.tab = id; cx.notify(); })
+        .child(label);
+    return v_flex()
+      .size_full()
+      .p(12)
+      .gap(10)
+      .bg(t.popover)
+      .text_color(t.foreground)
+      .child(
+        h_flex()
+          .items_center()
+          .gap(10)
+          .child(div().flex_1().truncate().text_size(14).font_bold().child(`為「${session}」選角色`))
+          .child(h_flex().border(1).border_color(t.input).child(tabBtn("girls", "女角")).child(tabBtn("boys", "男角")))
+          .child(div().id("to-expr").px(8).py(3).text_size(12.5).border(1).border_color(t.input).cursor_pointer()
+            .hover((s) => s.bg(t.hover))
+            .on_click(() => {
+              closeOverlay(overlay);
+              openOverlay({ mod: "huoxia-expr", kind: "dialog", width: 760, height: 600, props: { key: cur } });
+            })
+            .child("換表情…")),
+      )
+      .child(
+        div()
+          .flex()
+          .flex_wrap()
+          .gap(8)
+          .children(keys.map((k) => {
+            const on = k === cur;
+            return v_flex()
+              .id(`pick-${k}`)
+              .items_center()
+              .gap(3)
+              .cursor_pointer()
+              .on_click(() => {
+                setShared("huoxia.chars", { ...(shared("huoxia.chars") ?? {}), [address]: k });
+                closeOverlay(overlay);
+              })
+              .child(
+                div()
+                  .border(on ? 2 : 0)
+                  .border_color(t.accent)
+                  .hover((s) => s.opacity(0.85))
+                  .child(avatar(k, "idle_none", 60, t, false)),
+              )
+              .child(div().text_size(12).text_color(on ? t.working : t.muted).child(CHARS[k].name));
+          })),
+      );
+  }
+
+  card(t, a, key) {
+    const u = this.usage[a.address];
+    const session = clean(a.title) || a.tab_name || a.space_name || a.address;
+    const idle = a.status === "idle" && !a.focused;
+    const color = t[a.status] ?? t.dim;
+    const ctxSize = u?.context?.size ?? null;
+    const ctxUsed = u?.context?.used ?? null;
+    const qi = ctxSize ? ((ctxSize - ctxUsed) / ctxSize) * 100 : null;
+    const five = u?.limits?.five_hour?.used_percentage;
+    const hp = five != null ? 100 - five : null;
+    const reset = u?.limits?.five_hour?.resets_at;
+    let hpLabel = "—/100";
+    if (hp != null) {
+      const left = hoursLeft(reset);
+      hpLabel = `${Math.round(hp)}/100` + (left != null ? `　${left.toFixed(1)}h` : "");
+    }
+    const resetLeft = hoursLeft(reset);
+    const resetLabel = resetLeft != null ? `${resetLeft.toFixed(1)}h` : null;
+    const qiLabel = qi != null ? `${fmtK(ctxSize - ctxUsed)}/${fmtK(ctxSize)}` : "—";
+
+    return h_flex()
+      .id(`card-${a.address}`)
+      .flex_none()
+      .gap(8)
+      .px(5)
+      .py(4)
+      .items_center()
+      .tooltip(`${a.program?.name ?? a.app ?? "agent"} · ${CHARS[key].name}`)
+      .cursor_pointer()
+      // 設計稿的狀態底色：求援紅底紅框發光、修練中淡橘、功成淡綠、歇息透明
+      .when(a.status === "blocked", (el) => el.bg("#be2d2338").border(1).border_color("#ff7a66").shadow_md())
+      .when(a.status === "working", (el) => el.bg("#e0782a1f"))
+      .when(a.status === "done", (el) => el.bg("#9cc49a1a"))
+      .when(a.focused && a.status !== "blocked", (el) => el.border(1).border_color(t.accent))
+      .hover((s) => s.bg(t.hover))
+      .on_click(() => run("pane.focus", { pane: a.pane }))
+      .child(
+        div()
+          .id(`av-${a.address}`)
+          .tooltip("換角色")
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            openOverlay({ mod: "huoxia-agents", kind: "popup", width: 400, height: 300, props: { picker: true, address: a.address, session } });
+          })
+          .child(avatar(key, a.status, 56, t, idle)),
+      )
+      .child(
+        v_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(1)
+          .child(
+            h_flex()
+              .gap(6)
+              .items_center()
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_bold().text_color(idle ? t.muted : t.foreground).child(session))
+              .child(div().flex_none().text_size(11).text_color(color).child(WORD[a.status] ?? a.status)),
+          )
+          .child(gaugePair(hp, resetLabel, qi, { hpH: 7, qiH: 3, size: 9.5 })),
+      );
+  }
+
+  render(cx) {
+    if (this.head) return this.head.render(cx);
+    const t = theme();
+    if (props()?.picker) return this.picker(t);
+    let list = [...agents()].sort((x, y) => (RANK[y.status] ?? 0) - (RANK[x.status] ?? 0) || y.seq - x.seq);
+    setAgentOrder(list.map((a) => a.address));
+    const map = this.assign(list);
+    // agent 剛變成功成／求援 → 背景叫 Claude 用它的角色寫一句報信台詞（talk.js）。
+    if (this.talking) {
+      for (const a of list) {
+        const before = this.lastStatus[a.address];
+        // 求援但你正看著它 → Herdr 不會發通知，這裡也不報。
+        if (before && before !== a.status && (a.status === "done" || (a.status === "blocked" && !a.focused)) && map[a.address]) {
+          const key = map[a.address], status = a.status, snap = { ...a };
+          cx.spawn(async () => { await writeTalk(snap, key, status); });
+        }
+        this.lastStatus[a.address] = a.status;
+      }
+    }
+
+    return v_flex()
+      .size_full()
+      .min_h(0)
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .child(
+        h_flex()
+          .px(14)
+          .pt(10)
+          .pb(4)
+          .flex_none()
+          .items_center()
+          .justify_between()
+          .child(div().text_size(11.5).text_color(t.dim).child(`Agent  ${list.length}`)),
+      )
+      .when(list.length === 0, (el) => el.child(div().px(16).text_size(12).text_color(t.dim).child("還沒有 agent。")))
+      .child(
+        v_flex()
+          .id("hx-list")
+          .flex_1()
+          .min_h(0)
+          .px(8)
+          .gap(3)
+          .overflow_y_scrollbar()
+          .children(list.map((a) => this.card(t, a, map[a.address]))),
+      );
+  }
+}

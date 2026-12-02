@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "title": "活俠傳 Agents",
+  "palette": [
+    { "title": "活俠傳：預覽報信", "command": "huoxia-agents.preview", "words": "notification toast preview 報信 通知 對話框" }
+  ]
+}

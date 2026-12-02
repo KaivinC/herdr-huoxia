@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "換表情",
+  "overlay": { "width": 760, "height": 600 },
+  "palette": [
+    { "title": "活俠傳：換表情", "command": "mod.open", "args": { "name": "huoxia-expr" }, "words": "expression portrait sprite 表情 立繪 角色" }
+  ]
+}
