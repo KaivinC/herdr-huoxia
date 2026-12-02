@@ -65,6 +65,9 @@
   部分 mod（含其中的圖示）改自 Herdr 內建 mod。
 - Fonts (`fonts/`): SIL Open Font License 1.1, see `fonts/OFL-*.txt`.
 - Artwork and character assets (`assets/`, `backgrounds/`): excluded from the MIT License.
+  Copyright belongs to 鳥熊 Studio. Character sprites were obtained from
+  [LoM-wiki](https://github.com/Mr-Smilin/LoM-wiki) (CC BY-NC-SA 4.0) and are shared here
+  with attribution, non-commercially and under the same terms as far as LoM-wiki's rights go.
   See [assets/LICENSE.md](assets/LICENSE.md) and [backgrounds/LICENSE.md](backgrounds/LICENSE.md).
 
 This is an unofficial fan project inspired by Legend of Mortal (活俠傳).

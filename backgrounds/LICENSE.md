@@ -1,11 +1,11 @@
 # Third-Party Artwork Notice
 
-The background images in this directory are taken from Legend of Mortal (活俠傳).
+本目錄中所有圖片資產皆歸原始開發者鳥熊（鳥熊遊戲工作室 / Kotobuki Studio）所有。
 
+The background images in this directory are from Legend of Mortal (活俠傳).
 All rights remain with the original copyright holder, 鳥熊 Studio (Kotobuki Studio).
-本目錄中所有圖片資產皆歸原始開發者鳥熊所有。
 
 These assets are NOT covered by the MIT License of this repository.
-
-No additional license or permission is granted by the maintainers of this repository.
-If the copyright holder requests removal, the assets will be taken down.
+No license or permission over the artwork is granted by the maintainers of this
+repository. Non-commercial fan use only. If the copyright holder requests removal,
+the assets will be taken down.
