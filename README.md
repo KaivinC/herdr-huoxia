@@ -59,8 +59,15 @@
 
 `chars.js` 有四份（huoxia-agents / toast / say / expr），因為 Herdr 的 mod 不能跨資料夾 import，改角色表時要一起改。
 
-## 授權
+## License
 
-- **程式碼與設定**（layouts、themes、mods 內的程式）：[MIT](LICENSE)。部分 mod（含其中的圖示）改自 Herdr 內建 mod。
-- **字型**：SIL Open Font License 1.1，見 `fonts/OFL-*.txt`。
-- **圖片資產**：皆歸原始開發者鳥熊所有，不在 MIT 授權範圍內，僅供非商業同人用途。
+- Source code and theme configurations (`layouts/`, `themes/`, `mods/`): [MIT License](LICENSE).
+  部分 mod（含其中的圖示）改自 Herdr 內建 mod。
+- Fonts (`fonts/`): SIL Open Font License 1.1, see `fonts/OFL-*.txt`.
+- Artwork and character assets (`assets/`, `backgrounds/`): excluded from the MIT License.
+  See [assets/LICENSE.md](assets/LICENSE.md) and [backgrounds/LICENSE.md](backgrounds/LICENSE.md).
+
+This is an unofficial fan project inspired by Legend of Mortal (活俠傳).
+
+All original game characters and artwork belong to their respective copyright holders.
+本專案中所有圖片資產皆歸原始開發者鳥熊所有。
