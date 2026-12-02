@@ -33,6 +33,14 @@ Agent 卡片上的兩條：**時限**＝Claude 5 小時額度剩多少（旁邊�
 }
 ```
 
+Linux／macOS（含遠端機器，需要 jq）：把 `mods/huoxia-agents/statusline.sh` 放到那台的 `~/.config/herdr-app/data/huoxia/`，statusline 指向它：
+
+```json
+"statusLine": { "type": "command", "command": "bash ~/.config/herdr-app/data/huoxia/statusline.sh" }
+```
+
+已經有自己的 statusline 的話，用 `HUOXIA_STATUSLINE_NEXT="bash 舊的.sh" bash …/statusline.sh` 串接，原本的照常顯示。遠端 Agent 的用量會透過 Herdr 從那台機器讀回來。
+
 **報信台詞**：有裝 Claude Code（`~/.local/bin/claude`）的話，角色會用 Haiku 依自己的個性寫一句；沒裝就用固定句。每則會用到一點額度。
 
 ## License

@@ -9,6 +9,7 @@ import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hoursLeft } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
+import { readUsageMany } from "./usage.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -76,15 +77,8 @@ export default class HuoxiaAgents extends View {
 
   refresh(cx) {
     cx.spawn(async (cx) => {
-      const next = {};
-      for (const a of agents()) {
-        if (a.address.includes("/")) continue; // 別台機器的 agent 暫時沒有用量資料
-        try {
-          const txt = await readTextFile(`${appHome()}/data/huoxia/usage/${a.address}.json`);
-          if (txt) next[a.address] = JSON.parse(txt);
-        } catch {}
-      }
-      this.usage = next;
+      // 本機和遠端都讀（遠端每台機器一次 exec，見 usage.js）
+      this.usage = await readUsageMany(agents().map((a) => a.address));
       cx.notify();
     });
   }

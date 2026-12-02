@@ -8,6 +8,7 @@ import { div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, shared, readTextFile, appHome, checking } from "herdr";
 import { CHARS, sprite, crop } from "./chars.js";
+import { readUsage } from "./usage.js";
 import { gaugeRows, guideLine, hoursLeft, CREAM, NAME_BG } from "./hud.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
@@ -61,12 +62,9 @@ export class PaneHead {
   refresh(cx) {
     const p = this.me();
     const addr = p?.terminal ?? props()?.terminal;
-    if (!p?.program?.agent || !addr || addr.includes("/")) return;
+    if (!p?.program?.agent || !addr) return;
     cx.spawn(async (cx) => {
-      try {
-        const txt = await readTextFile(`${appHome()}/data/huoxia/usage/${addr}.json`);
-        this.usage = txt ? JSON.parse(txt) : null;
-      } catch { this.usage = null; }
+      try { this.usage = await readUsage(addr); } catch { this.usage = null; }
       cx.notify();
     });
   }
