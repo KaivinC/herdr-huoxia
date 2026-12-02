@@ -592,7 +592,8 @@ export default class Spaces extends View {
     // 設計稿的頂部 HUD：左邊黑框大數字（Agent 數），右邊毛筆日期，下面「待命 ◆◇◇ N 人求援」。
     const ag = agents();
     const blocked = ag.filter(a => a.status === "blocked").length;
-    const diamonds = ag.slice(0, 6).map(a => a.status === "working" ? "◆" : "◇").join("");
+    const n = Math.min(ag.length, 6), on = Math.min(ag.filter(a => a.status === "working").length, n);
+    const diamonds = "◆".repeat(on) + "◇".repeat(n - on); // 修練中的數量，一律從最左邊亮起
     const hud = h_flex().flex_none().gap(12).px(14).pt(10).pb(0).items_center()
       .child(v_flex().w(54).h(50).flex_none().items_center().justify_center().bg("#00000073").border_b(2).border_color("#c9ccd1")
         .child(div().text_size(26).line_height("28px").font_weight(600).text_color("#ece6d6").child(String(ag.length)))
