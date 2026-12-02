@@ -9,6 +9,10 @@
 
 input=$(cat)
 
+# 一鍵設定時保留的舊 statusline（setup-statusline.sh 寫的）
+next_file="$HOME/.config/herdr-app/data/huoxia/statusline-next.txt"
+[ -z "$HUOXIA_STATUSLINE_NEXT" ] && [ -s "$next_file" ] && HUOXIA_STATUSLINE_NEXT=$(cat "$next_file")
+
 if [ -n "$HC_TERMINAL_ID" ] && command -v jq >/dev/null 2>&1; then
   dir="$HOME/.config/herdr-app/data/huoxia/usage"
   mkdir -p "$dir"

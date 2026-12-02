@@ -32,6 +32,28 @@ if ($tid) {
   [IO.File]::WriteAllText((Join-Path $dir "$tid.json"), ($out | ConvertTo-Json -Depth 6 -Compress), $utf8)
 }
 
+# 一鍵設定時保留的舊 statusline（setup-statusline.ps1 寫的）：把同一份輸入交給它，印它的那一行。
+# Claude Code 有 Git Bash 時用 bash 跑 statusline，沒有就用 cmd，這裡照做。
+$nextFile = Join-Path $env:USERPROFILE '.config\herdr-app\data\huoxia\statusline-next.txt'
+if (Test-Path $nextFile) {
+  $next = [IO.File]::ReadAllText($nextFile, $utf8).Trim()
+  if ($next) {
+    try {
+      $bash = @("$env:ProgramFiles\Git\bin\bash.exe", "${env:ProgramFiles(x86)}\Git\bin\bash.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+      $q = '"' + ($next -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+      $psi = New-Object Diagnostics.ProcessStartInfo
+      if ($bash) { $psi.FileName = $bash; $psi.Arguments = '-c ' + $q } else { $psi.FileName = 'cmd.exe'; $psi.Arguments = '/d /s /c ' + $q }
+      $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+      $psi.StandardOutputEncoding = $utf8
+      $p = [Diagnostics.Process]::Start($psi)
+      $w = New-Object IO.StreamWriter($p.StandardInput.BaseStream, $utf8); $w.Write($raw); $w.Close()
+      $o = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(5000) | Out-Null
+      [Console]::Out.Write($o)
+      exit 0
+    } catch {}
+  }
+}
+
 $parts = @($j.model.display_name)
 if ($size -and $used -ne $null) { $parts += ('氣力 {0}k/{1}k' -f [math]::Round(($size - $used) / 1000), [math]::Round($size / 1000)) }
 $fh = $j.rate_limits.five_hour

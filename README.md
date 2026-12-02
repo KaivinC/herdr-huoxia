@@ -25,26 +25,37 @@
 
 Agent 卡片上的兩條：**時限**＝Claude 5 小時額度剩多少（旁邊是重置倒數），**氣力**＝這個 session 的 context 還剩多少。
 
-## 選用設定（Claude Code）
+## 設定（Claude Code）
 
-**時限／氣力條**：在 `~/.claude/settings.json` 加上 statusline（Windows）：
+**時限／氣力條要先接上 Claude Code 的 statusline**，不然條子會是空的。
+
+最簡單：Agent 列表上方出現「時限／氣力沒有資料」時，按 **一鍵設定**。本機和遠端機器都可以。它會：
+
+- 備份 `~/.claude/settings.json`（存成 `settings.json.bak-huoxia`），只改 `statusLine` 那一項。
+- 你原本有 statusline 的話，會存到 `~/.config/herdr-app/data/huoxia/statusline-next.txt` 繼續顯示。
+- 設定好之後，**重開那台的 Claude session** 才會生效。條子在 Claude 回第一則訊息後出現數字。
+- Linux／macOS 和遠端機器需要 `jq`。
+
+<details>
+<summary>手動設定</summary>
+
+Windows（路徑要用 `/`：有裝 Git for Windows 時 Claude Code 用 Git Bash 跑 statusline，`\` 會被吃掉）：
 
 ```json
 "statusLine": {
   "type": "command",
-  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/<你>/.config/herdr-app/mods/huoxia-agents/statusline.ps1"
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/<你>/.config/herdr-app/mods/huoxia-agents/statusline.ps1\""
 }
 ```
 
-路徑請用 `/`：有裝 Git for Windows 時，Claude Code 會用 Git Bash 跑 statusline，`\` 會被吃掉。
-
-Linux／macOS（含遠端機器，需要 jq）：把 `mods/huoxia-agents/statusline.sh` 放到那台的 `~/.config/herdr-app/data/huoxia/`，statusline 指向它：
+Linux／macOS（含遠端機器）：把 `mods/huoxia-agents/statusline.sh` 放到那台的 `~/.config/herdr-app/data/huoxia/`，然後：
 
 ```json
 "statusLine": { "type": "command", "command": "bash ~/.config/herdr-app/data/huoxia/statusline.sh" }
 ```
 
-已經有自己的 statusline 的話，用 `HUOXIA_STATUSLINE_NEXT="bash 舊的.sh" bash …/statusline.sh` 串接，原本的照常顯示。遠端 Agent 的用量會透過 Herdr 從那台機器讀回來。
+原本的 statusline 要繼續顯示：把它的指令寫進 `~/.config/herdr-app/data/huoxia/statusline-next.txt`。
+</details>
 
 **報信台詞（會呼叫本機 Claude Code）**：Agent 功成或求援時，預設會在**這台電腦**上執行 `claude -p --model haiku`。它會把該 Agent 終端機最後 60 行（遠端 Agent 也一樣）交給 Claude，用角色的個性寫一句台詞。
 

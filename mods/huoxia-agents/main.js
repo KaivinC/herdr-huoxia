@@ -11,6 +11,7 @@ import { gaugePair, hoursLeft } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
 import { readUsageMany } from "./usage.js";
 import { talkSettingsView } from "./talkset.js";
+import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -56,6 +57,7 @@ export default class HuoxiaAgents extends View {
       return;
     }
     this.usage = {};
+    this.sl = {}; this.slAt = {}; this.slMsg = {}; this.slBusy = {}; // statusline 檢查／一鍵設定（setup.js）
     this.lastStatus = {}; // 上次看到的狀態，用來抓「剛變成功成／求援」的那一刻
     if (checking()) return;
     this.talking = true;
@@ -85,8 +87,58 @@ export default class HuoxiaAgents extends View {
     cx.spawn(async (cx) => {
       // 本機和遠端都讀（遠端每台機器一次 exec，見 usage.js）
       this.usage = await readUsageMany(agents().map((a) => a.address));
+      // 有 Claude agent 卻沒有用量的機器：檢查它的 statusline 有沒有接上（每台每分鐘最多一次）。
+      const now = Date.now();
+      for (const m of this.noData()) {
+        const k = m ?? "";
+        if (now - (this.slAt[k] ?? 0) < 60000) continue;
+        this.slAt[k] = now;
+        this.sl[k] = await statuslineReady(m);
+      }
       cx.notify();
     });
+  }
+
+  // 有 Claude agent、但沒有任何一個讀得到用量的機器（null＝本機）。
+  noData() {
+    const seen = new Map();
+    for (const a of agents()) {
+      if (!isClaude(a)) continue;
+      const m = machineOf(a.address), k = m ?? "";
+      if (!seen.has(k)) seen.set(k, { m, any: false });
+      if (this.usage[a.address]) seen.get(k).any = true;
+    }
+    return [...seen.values()].filter((x) => !x.any).map((x) => x.m);
+  }
+
+  // 「時限／氣力沒資料」提示列：沒接 statusline 的機器各一行，附一鍵設定。
+  setupBanner(t) {
+    const rows = this.noData().map((m) => m ?? "").filter((k) => this.sl[k] === false || this.slMsg[k]);
+    if (!rows.length) return null;
+    return v_flex().mx(8).mb(4).px(10).py(7).gap(5).bg("#e0782a1f").border(1).border_color("#e0782a66")
+      .children(rows.map((k) => {
+        const where = k || "本機";
+        const msg = this.slMsg[k];
+        return v_flex().gap(4)
+          .child(div().text_size(11.5).text_color(t.foreground)
+            .child(msg ? `${where}：${msg.text}` : `${where} 的時限／氣力沒有資料：Claude 的 statusline 還沒接上。`))
+          .when(!msg?.ok, (el) => el.child(h_flex().gap(8).items_center()
+            .child(div().id(`sl-setup-${k}`).px(10).py(3).text_size(12).cursor_pointer().bg(t.accent).text_color(t.accent_foreground)
+              .hover((s) => s.opacity(0.85))
+              .on_click((_e, cx) => {
+                if (this.slBusy[k]) return;
+                this.slBusy[k] = true; cx.notify();
+                cx.spawn(async (cx) => {
+                  const r = await setupStatusline(k || null);
+                  this.slBusy[k] = false;
+                  this.slMsg[k] = { ok: r.ok, text: r.msg };
+                  if (r.ok) this.sl[k] = true;
+                  cx.notify();
+                });
+              })
+              .child(this.slBusy[k] ? "設定中…" : "一鍵設定"))
+            .child(div().flex_1().min_w(0).text_size(10.5).text_color(t.muted).child("會備份 settings.json，原本的 statusline 照常顯示"))));
+      }));
   }
 
   // 沒選過角色的 agent 依序輪流分配；選過的記住。
@@ -267,6 +319,7 @@ export default class HuoxiaAgents extends View {
           .child(div().text_size(11.5).text_color(t.dim).child(`Agent  ${list.length}`)),
       )
       .when(list.length === 0, (el) => el.child(div().px(16).text_size(12).text_color(t.dim).child("還沒有 agent。")))
+      .when(Boolean(this.sl), (el) => { const b = this.setupBanner(t); return b ? el.child(b) : el; })
       .child(
         v_flex()
           .id("hx-list")
