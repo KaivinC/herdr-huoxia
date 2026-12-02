@@ -10,7 +10,7 @@
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, shared, agents } from "herdr";
-import { CHARS, sprite, crop, aspectOf, exprOf } from "./chars.js";
+import { CHARS, sprite, crop, aspectOf, exprOf, faceOf } from "./chars.js";
 import { PERSONA } from "./persona.js";
 
 const CREAM = "#ece6d6";
@@ -90,9 +90,10 @@ export default class HuoxiaToast extends View {
     // 照遊戲對話畫面：底部深色漸層帶、半身立繪在左、稱號＋毛筆大名壓在立繪上、
     // 米白台詞在右、句尾小 ◆、最右兩顆菱形按鈕。
     const H = 84;
-    const sh = Math.round(H * 2.9 * (c.z ?? 1)), sw = Math.round(sh * aspectOf(key, exprOf(key, m === "info" ? "normal" : m)));
+    const ex = exprOf(key, m === "info" ? "normal" : m), f = faceOf(key, ex);
+    const sh = Math.round(H * 2.9 * f.z), sw = Math.round(sh * aspectOf(key, ex));
     const face = image(sprite(key, m === "info" ? "normal" : m)).absolute()
-      .left(Math.round(48 - c.cx * sw)).top(Math.round(30 - (c.hy ?? c.cy - 0.035) * sh)).w(sw).h(sh);
+      .left(Math.round(48 - f.cx * sw)).top(Math.round(30 - f.hy * sh)).w(sw).h(sh);
     const fill = (pts, bg) => div().absolute().inset_0().child(window.paint_path(
       PathBuilder.fill().add_polygon(pts.map(([x, y]) => [`${x}%`, `${y}%`]), true).build(), bg).size_full());
     const RECT = [[0, 0], [100, 0], [100, 100], [0, 100]];

@@ -9,7 +9,7 @@
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run } from "herdr";
-import { CHARS, sprite, aspectOf, exprOf } from "./chars.js";
+import { CHARS, sprite, aspectOf, exprOf, faceOf } from "./chars.js";
 
 export const SAY_H = 380; // 整個浮層高（talk.js 也有一份，改時一起改）
 const FACE_R = 220; // 立繪臉中心離右緣多遠
@@ -51,10 +51,11 @@ export default class HuoxiaSay extends View {
 
     // 半身立繪放右邊：臉中心離右緣 FACE_R，頭在浮層上緣下方一點，身體往下被對話帶蓋住、超出的裁掉。
     // 立繪大小固定（不隨 SAY_H 變），SAY_H 加高＝立繪相對對話帶往上。
-    const sh = Math.round(864 * (c.z ?? 1)), sw = Math.round(sh * aspectOf(key, exprOf(key, m)));
+    const ex = exprOf(key, m), f = faceOf(key, ex);
+    const sh = Math.round(864 * f.z), sw = Math.round(sh * aspectOf(key, ex));
     const headY = 92;
     const face = image(sprite(key, m)).absolute()
-      .right(Math.round(FACE_R - (1 - c.cx) * sw)).top(Math.round(headY - (c.hy ?? c.cy - 0.035) * sh)).w(sw).h(sh);
+      .right(Math.round(FACE_R - (1 - f.cx) * sw)).top(Math.round(headY - f.hy * sh)).w(sw).h(sh);
 
     const ink = m === "blocked" ? "#2a0c09" : "#050505";
     const button = (id, label, action) => v_flex().id(id).w(46).gap(5).items_center().cursor_pointer()
