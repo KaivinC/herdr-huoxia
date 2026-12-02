@@ -306,12 +306,12 @@ export default class HuoxiaAgents extends View {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
+      // 跟上面 Terminal 列表的分隔：一筆水墨（ink-line.svg），取代原本的細線。
+      .child(div().flex_none().h(16).px(4).child(image("mods/huoxia-agents/ink-line.svg").w(260).h(16)))
       .child(
         h_flex()
           .px(14)
-          .pt(10)
+          .pt(4)
           .pb(4)
           .flex_none()
           .items_center()

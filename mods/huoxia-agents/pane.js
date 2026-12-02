@@ -103,7 +103,7 @@ export class PaneHead {
         el.child(p.program.tint ? svg(p.program.icon).size(18).text_color(SUB) : image(p.program.icon).size(18))))
       .child(div().min_w(0).truncate().text_size(18).font_weight(700).text_color(CREAM).child(name))
       .child(div().flex_none().text_size(11.5).text_color(subColor).child(sub))
-      .when(st === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)));
+      .when(st === "working", (el) => el.child(svg("mods/huoxia-agents/kunai.svg").size(16).flex_none().text_color(t.working).spin(1100)));
 
     const u = this.usage;
     const size = u?.context?.size, used = u?.context?.used;

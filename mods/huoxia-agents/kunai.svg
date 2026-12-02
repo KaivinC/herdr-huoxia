@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <!-- 唐門苦無：菱形刃、纏柄、尾環。轉圈中心在刃根（像擲出去旋轉）。 -->
+  <g transform="rotate(45 12 12)">
+    <path d="M12 0.6 L9 7.6 L11 12.2 L12 12.2 Z"/>
+    <path d="M12 0.6 L15 7.6 L13 12.2 L12 12.2 Z" fill-opacity="0.55"/>
+    <rect x="10" y="12.2" width="4" height="1.1" rx="0.4"/>
+    <rect x="11.15" y="13.6" width="1.7" height="1.1" rx="0.3"/>
+    <rect x="11.15" y="15.1" width="1.7" height="1.1" rx="0.3"/>
+    <rect x="11.15" y="16.6" width="1.7" height="1.1" rx="0.3"/>
+    <circle cx="12" cy="20.3" r="2.3" fill="none" stroke="currentColor" stroke-width="1.3"/>
+  </g>
+</svg>

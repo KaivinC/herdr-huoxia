@@ -125,7 +125,7 @@ export default class HuoxiaTabs extends View {
         .child(div().truncate().text_size(15).font_weight(600).child(c.zoomed ? `${name} Z` : name))
         .child(h_flex().gap(5).items_center().text_size(11).text_color(statusColor)
           .child(div().truncate().child(status))
-          .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(10).flex_none().text_color(statusColor).spin(900))))
+          .when(c.status === "working", el => el.child(svg("mods/huoxia-agents/kunai.svg").size(14).flex_none().text_color(statusColor).spin(1100))))
         .when(on, el => el.child(div().id(`close-${c.id}`).absolute().right(5).top(5).text_color("#7a7468").hover(s => s.text_color("#1d1f22")).on_mouse_down("left", stop)
           .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(11))));
     };
