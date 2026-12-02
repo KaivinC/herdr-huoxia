@@ -45,6 +45,7 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 - Sprite expressions differ in width and composition (child, full-body, action art). A single face center crops some of them to hair only; `chars.js` keeps `ASPECT` and `FACE` overrides per expression.
 - `openOverlay` `at` is in raw window pixels while `width`/`height` are multiplied by zoom.
 - The toast size is fixed by Herdr (~400×84); the dialogue therefore lives in a `kind: "window"` overlay, not the toast.
+- Hair height above the face varies a lot (about 80–240px at the 864px portrait size). The dialogue window is 288px plus a per-character head room (`sayHeight` in `chars.js`, measured from each sprite's top opaque row); a fixed height clips tall hair and hats.
 - Calling `claude` from Herdr takes ~5–6 s, longer than a toast lives, so lines are written first and then shown. Herdr's PATH may lack `~/.local/bin`; `talk.js` tries the full path.
 - In Claude Code's statusline command use forward slashes for the Windows path: with Git for Windows installed it runs through Git Bash, which eats backslashes. Claude Code reads the statusline setting at session start; usage only includes `rate_limits` after the first reply.
 - PowerShell 5.1 needs `statusline.ps1` saved as UTF-8 with BOM, and must set `[Console]::InputEncoding` to UTF-8 before reading stdin: once a session has a Chinese `session_name`, the payload read in the system codepage is broken JSON and the script silently writes nothing.
