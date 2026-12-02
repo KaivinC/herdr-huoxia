@@ -10,7 +10,7 @@ import { PaneHead } from "./pane.js";
 import { gaugePair, hoursLeft } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
 import { readUsageMany } from "./usage.js";
-import { talkSettingsView } from "./talkset.js";
+import { talkSettingsView, initTalkInputs } from "./talkset.js";
 import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
@@ -49,7 +49,7 @@ export default class HuoxiaAgents extends View {
       this.head.init(_props, cx);
       return;
     }
-    if (props()?.talkSettings) return;
+    if (props()?.talkSettings) { initTalkInputs(); return; }
     this.tab = "girls";
     if (props()?.picker) {
       const cur = (shared("huoxia.chars") ?? {})[props().address];
@@ -66,7 +66,7 @@ export default class HuoxiaAgents extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "talk-settings") {
-          openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 440, props: { talkSettings: true } });
+          openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 640, props: { talkSettings: true } });
           continue;
         }
         if (c !== "preview") continue;

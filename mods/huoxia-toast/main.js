@@ -11,7 +11,7 @@ import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, shared, agents } from "herdr";
 import { CHARS, sprite, crop, aspectOf, exprOf, faceOf } from "./chars.js";
-import { PERSONA } from "./persona.js";
+import { callOf } from "./persona.js";
 
 const CREAM = "#ece6d6";
 const SUB = "#a9a597";
@@ -27,8 +27,8 @@ const TITLE = {
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
 
-// 怎麼稱呼趙活：照 persona.js（趙活自己報信就不叫人）。
-const call = (key) => { const c = PERSONA[key]?.call ?? "趙師兄"; return c ? `${c}，` : ""; };
+// 怎麼稱呼使用者：照 persona.js 的 callOf（名字／統一稱呼在報信設定；趙活自己報信就不叫人）。
+const call = (key) => { const c = callOf(key); return c ? `${c}，` : ""; };
 
 function mood(p) {
   const title = p.title ?? "";

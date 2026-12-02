@@ -9,7 +9,7 @@
 import { exec, hc, home, appHome, notify, openOverlay, shared } from "herdr";
 import * as fs from "fs/promises";
 import { CHARS, sayHeight } from "./chars.js";
-import { PERSONA } from "./persona.js";
+import { PERSONA, callOf, myName } from "./persona.js";
 import { talkSettings } from "./talkset.js";
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
@@ -17,9 +17,12 @@ const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}
 function system(key) {
   const p = PERSONA[key];
   const name = CHARS[key]?.name ?? "葉雲裳";
-  const to = p?.call ? `稱呼趙活為「${p.call}」。` : "這是自言自語，不用稱呼任何人。";
+  const me = myName(), c = callOf(key);
+  const to = c ? `稱呼對方為「${c}」，不要用別的稱呼。` : "這是自言自語，不用稱呼任何人。";
+  const who = me === "趙活" ? "" : `對方叫${me}，就是遊戲主角趙活的位置：下面人設裡的「趙活」都是指${me}，台詞裡不要出現「趙活」。`;
   return [
-    `你現在就是武俠遊戲《活俠傳》裡的${name}，要對主角趙活說一句話，告訴他交給你的一件活兒的結果。`,
+    `你現在就是武俠遊戲《活俠傳》裡的${name}，要對主角${me}說一句話，告訴對方交給你的一件活兒的結果。`,
+    who,
     p ? `你的身分：${p.who}` : "",
     p ? `你說話的方式：${p.voice}` : "",
     p ? `你說過的話（抓語感，不要照抄）：${p.lines.map((l) => `「${l}」`).join(" ")}` : "",
@@ -31,7 +34,7 @@ function system(key) {
 }
 
 function fallback(key, status, where) {
-  const c = PERSONA[key]?.call ?? "趙師兄";
+  const c = callOf(key);
   const to = c ? `${c}，` : "";
   const w = [...where].length > 10 ? [...where].slice(0, 9).join("") + "…" : where || "那邊";
   return status === "done" ? `${to}「${w}」做完了，來看看吧。` : `${to}我卡在「${w}」了，等你回話！`;
@@ -83,7 +86,7 @@ export async function writeTalk(agent, key, status) {
   if (set.source === "ai") try {
     const r = await hc(["read", terminal, "--lines", "60"]);
     const tail = (r.stdout ?? "").slice(-2500);
-    const ask = `工作名稱：${where || "（無）"}\n結果：${status === "done" ? "做完了" : "卡住了，需要趙活回話"}\n終端機最後內容：\n----\n${tail}\n----\n現在，只說出你要對趙活說的那一句話：`;
+    const ask = `工作名稱：${where || "（無）"}\n結果：${status === "done" ? "做完了" : `卡住了，需要${myName()}回話`}\n終端機最後內容：\n----\n${tail}\n----\n現在，只說出你要對${myName()}說的那一句話：`;
     const out = await claude(["-p", "--model", set.model || "haiku", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask],
       { cwd: `${appHome()}/data/huoxia`, timeout: 15000 });
     line = out.code === 0 ? tidy(out.stdout, key) : null;

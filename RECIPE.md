@@ -26,7 +26,8 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 - **Expression picker** (`Ctrl+Shift+P` → 活俠傳：換表情): roster of 15 characters, four status slots, a grid of every expression for that character; click a slot, then an expression. 「重設」 restores defaults.
 - **Click an agent card** → focus its pane. Click the date → background picker (thumbnails of `backgrounds/`, 「加入圖片…」 copies a picked image in). Palette: 活俠傳：換背景.
 - **Reporting**: when an agent turns done (or blocked while you're not looking at it), its character opens the dialogue box. By default the line is written by the **local Claude Code**: `claude -p --model haiku --tools "" --no-session-persistence` with the character's persona and the terminal's last 60 lines (≤15 s, else a fixed line). The box closes after 12 s; clicking the band focuses the agent, clicking the transparent part closes it. Herdr's own "X finished / needs you" toasts are hidden; other notifications are drawn by the character toast.
-- **報信設定** (palette): dialogue on/off, lines by Claude or fixed lines (no Claude call, nothing sent), model Haiku / Sonnet. **預覽報信** shows a sample box for 60 s.
+- **報信設定** (palette): dialogue on/off; **your name** (default 趙活) and an optional **common address**; lines by Claude or fixed lines (no Claude call, nothing sent); model Haiku / Sonnet. **預覽報信** shows a sample box for 60 s.
+- **Form of address**: each persona has a `call` template (`{姓}師兄`, `阿{名}`, `{全}`, `師弟`…) filled from your name, with compound surnames like 歐陽 handled, so 王小明 becomes 王師兄 / 阿明. A common address replaces every call except `fixed` ones (唐錚 keeps 廢物). When the name isn't 趙活, the Claude prompt says the 趙活 in the persona text is you and must not be said. The dialog previews a few characters live.
 - **Remote agents** (`machine/tN`): their usage is read from that machine over `exec({on})`, once per machine every 8 s.
 - **No usage yet**: when no Claude agent on a machine has usage data and that machine's `~/.claude/settings.json` statusline doesn't point at huoxia (checked at most once a minute), a tinted box above the agent cards says so with a 「一鍵設定」 button. It backs up `settings.json`, keeps an existing statusline (saved to `data/huoxia/statusline-next.txt` and chained), then says to restart that machine's Claude session. Remote machines get `statusline.sh` written over `exec({on})` and need `jq`.
 
@@ -43,6 +44,7 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 
 - Mods can't import across folders: `chars.js` is copied into `huoxia-agents`, `huoxia-toast`, `huoxia-say`, `huoxia-expr` (and `persona.js` into the first three). Change them together.
 - Sprite expressions differ in width and composition (child, full-body, action art). A single face center crops some of them to hair only; `chars.js` keeps `ASPECT` and `FACE` overrides per expression.
+- gpui-base `InputState.new` throws during render: create text inputs in the View's `init()` (`initTalkInputs`).
 - `openOverlay` `at` is in raw window pixels while `width`/`height` are multiplied by zoom.
 - The toast size is fixed by Herdr (~400×84); the dialogue therefore lives in a `kind: "window"` overlay, not the toast.
 - Hair height above the face varies a lot (about 80–240px at the 864px portrait size). The dialogue window is 288px plus a per-character head room (`sayHeight` in `chars.js`, measured from each sprite's top opaque row); a fixed height clips tall hair and hats.
