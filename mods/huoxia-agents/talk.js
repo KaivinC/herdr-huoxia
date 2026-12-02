@@ -8,7 +8,7 @@
 
 import { exec, hc, home, appHome, notify, openOverlay, shared } from "herdr";
 import * as fs from "fs/promises";
-import { CHARS } from "./chars.js";
+import { CHARS, sayHeight } from "./chars.js";
 import { PERSONA } from "./persona.js";
 import { talkSettings } from "./talkset.js";
 
@@ -60,12 +60,13 @@ function tidy(out, key) {
 
 // 遊戲對話框（huoxia-say）：window 型浮層、無邊框，貼在工作區最下方（狀態列上面）。
 // 位置來自 huoxia-status 量到的 shared("huoxia.geom")；還沒量到就用整個視窗寬、置中。
-const SAY_H = 380; // 跟 huoxia-say/main.js 的 SAY_H 一致
+// 浮層高度隨角色而定（chars.js sayHeight：頭髮高的角色多留頭頂空間）。
 export function say(terminal, key, status, text, ms) {
   const g = shared("huoxia.geom");
-  const spec = { mod: "huoxia-say", kind: "window", frame: "none", key: "huoxia-say", height: SAY_H,
+  const h = sayHeight(key);
+  const spec = { mod: "huoxia-say", kind: "window", frame: "none", key: "huoxia-say", height: h,
     props: { terminal, key, status, text, ms } };
-  if (g?.w && g.z) Object.assign(spec, { width: g.w, at: { x: g.x, y: Math.max(0, Math.round(g.y - SAY_H * g.z)) } });
+  if (g?.w && g.z) Object.assign(spec, { width: g.w, at: { x: g.x, y: Math.max(0, Math.round(g.y - h * g.z)) } });
   else spec.width = 0.8;
   try { openOverlay(spec); }
   catch { notify({ title: `huoxia-talk ${status} ${terminal}`, body: text, level: status === "blocked" ? "warning" : "success",

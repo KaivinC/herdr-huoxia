@@ -71,6 +71,16 @@ const FACE = {
   player: { child: KID(0.49, 0.65) },
 };
 
+// 報信對話框（huoxia-say）：臉中心以上要留多少 px 才不會切到頭髮（立繪高 864 時，量各表情的髮頂，特殊立繪除外）。
+// 對話框高度跟著角色變：頭髮高的角色浮層就高一點，對話帶位置不變。
+const HEAD_ROOM = {
+  girl_0: 78, girl_1: 89, girl_2: 76, girl_3: 138, girl_4: 159, girl_5: 161, girl_6: 131, girl_7: 197, girl_8: 156,
+  player: 236, brother1: 135, brother2: 224, brother3: 134, brother4: 106, master: 88,
+};
+const SAY_BASE = 380, SAY_HEAD = 92; // 原本的浮層高與頭位置（頭以下的部分固定 288）
+export const sayHead = (key) => Math.max(SAY_HEAD, (HEAD_ROOM[key] ?? 0) + 14);
+export const sayHeight = (key) => SAY_BASE - SAY_HEAD + sayHead(key);
+
 // 這張表情圖的臉位置：{ cx, hy, z, dx, dy }（hy＝放在頭像框正中的那一點，佔圖高）。
 export function faceOf(key, e) {
   const c = CHARS[key], f = FACE[key]?.[e] ?? {};
