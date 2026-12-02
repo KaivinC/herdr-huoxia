@@ -55,11 +55,35 @@ export function aspectOf(key, e) {
   return ASPECT[key]?.[e] ?? CHARS[key].a;
 }
 
+// 構圖跟 normal 不同的表情圖（小時候、全身、動作）：臉的位置（cx 佔圖寬、cy 佔圖高）和放大倍率 z。
+// 兒時圖的頭比較小、比較低，不覆寫的話頭像框裡只剩頭髮。
+const KID = (cx, cy) => ({ cx, cy, z: 1.3 });
+const FACE = {
+  girl_2: { childhood_nervous2: KID(0.48, 0.62), childhood_normal: KID(0.48, 0.62), childhood_stick: KID(0.48, 0.62) },
+  girl_3: {
+    child_laugh1: KID(0.5, 0.64), child_normal: KID(0.5, 0.64),
+    backstage: { cx: 0.47, cy: 0.68 }, special5: { cx: 0.69, cy: 0.66 }, special5_2: { cx: 0.66, cy: 0.62 },
+    berserk_caught: { cx: 0.09, cy: 0.43 }, berserk_kick: { cx: 0.76, cy: 0.30 }, kick: { cx: 0.71, cy: 0.27 },
+  },
+  girl_5: { child_angry1: KID(0.52, 0.64), child_laugh1: KID(0.52, 0.64), child_normal: KID(0.52, 0.64) },
+  girl_6: Object.fromEntries(["child_haggard", "child_map", "child_nervous", "child_nervous3", "child_normal", "child_sad"].map((e) => [e, KID(0.45, 0.63)])),
+  girl_8: { angry4: { cx: 0.52 } },
+  player: { child: KID(0.49, 0.65) },
+};
+
+// 這張表情圖的臉位置：{ cx, hy, z, dx, dy }（hy＝放在頭像框正中的那一點，佔圖高）。
+export function faceOf(key, e) {
+  const c = CHARS[key], f = FACE[key]?.[e] ?? {};
+  const cy = f.cy ?? c.cy;
+  return { cx: f.cx ?? c.cx, hy: f.cy != null ? cy - 0.035 : (c.hy ?? cy - 0.035), z: (c.z ?? 1) * (f.z ?? 1), dx: c.dx ?? 0, dy: c.dy ?? 0 };
+}
+
 // 一個 box×box 的頭像框裡，立繪要放多大、偏多少，臉才會在中間。
 // status：哪個狀態的表情（決定寬高比）；e：直接指定表情名（選表情視窗用）。
 export function crop(key, box, status, e) {
-  const c = CHARS[key];
-  const h = Math.round(box * 4.5 * (c.z ?? 1));
-  const w = h * aspectOf(key, e ?? (status ? exprOf(key, status) : "normal"));
-  return { h, w: Math.round(w), left: Math.round(box / 2 - c.cx * w + (c.dx ?? 0) * box), top: Math.round(box / 2 - (c.hy ?? c.cy - 0.035) * h + ((c.dy ?? 0) - 0.09) * box) };
+  const ex = e ?? (status ? exprOf(key, status) : "normal");
+  const c = faceOf(key, ex);
+  const h = Math.round(box * 4.5 * c.z);
+  const w = h * aspectOf(key, ex);
+  return { h, w: Math.round(w), left: Math.round(box / 2 - c.cx * w + c.dx * box), top: Math.round(box / 2 - c.hy * h + (c.dy - 0.09) * box) };
 }
