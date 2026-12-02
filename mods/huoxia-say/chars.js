@@ -77,9 +77,12 @@ const HEAD_ROOM = {
   girl_0: 78, girl_1: 89, girl_2: 76, girl_3: 138, girl_4: 159, girl_5: 161, girl_6: 131, girl_7: 197, girl_8: 156,
   player: 236, brother1: 135, brother2: 224, brother3: 134, brother4: 106, master: 88,
 };
-const SAY_BASE = 380, SAY_HEAD = 92; // 原本的浮層高與頭位置（頭以下的部分固定 288）
-export const sayHead = (key) => Math.max(SAY_HEAD, (HEAD_ROOM[key] ?? 0) + 14);
-export const sayHeight = (key) => SAY_BASE - SAY_HEAD + sayHead(key);
+// 立繪放大 SAY_SCALE 倍；臉中心離對話帶上緣固定 SAY_LIFT px（照遊戲劇情畫面 ≈ 對話帶高的 1.75 倍），
+// 兩個分開調：人物大小、人物站多高。對話帶高 SAY_BAND 不變。
+export const SAY_SCALE = 1.25;
+const SAY_HEAD = 92, SAY_LIFT = 330, SAY_BAND = 132; // 頭頂空間下限（原比例）、臉中心到對話帶上緣、對話帶高
+export const sayHead = (key) => Math.round(Math.max(SAY_HEAD, (HEAD_ROOM[key] ?? 0) + 14) * SAY_SCALE);
+export const sayHeight = (key) => sayHead(key) + SAY_LIFT + SAY_BAND;
 
 // 這張表情圖的臉位置：{ cx, hy, z, dx, dy }（hy＝放在頭像框正中的那一點，佔圖高）。
 export function faceOf(key, e) {

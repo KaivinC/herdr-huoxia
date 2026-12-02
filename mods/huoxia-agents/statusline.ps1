@@ -57,5 +57,6 @@ if (Test-Path $nextFile) {
 $parts = @($j.model.display_name)
 if ($size -and $used -ne $null) { $parts += ('氣力 {0}k/{1}k' -f [math]::Round(($size - $used) / 1000), [math]::Round($size / 1000)) }
 $fh = $j.rate_limits.five_hour
+if (-not $fh -or $fh.used_percentage -eq $null) { $fh = $j.rate_limits.seven_day }  # 只有每週額度的方案
 if ($fh -and $fh.used_percentage -ne $null) { $parts += ('時限 {0}%' -f [math]::Round(100 - $fh.used_percentage)) }
 [Console]::Out.Write(($parts -join ' · '))

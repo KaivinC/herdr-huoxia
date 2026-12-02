@@ -35,6 +35,6 @@ elif command -v jq >/dev/null 2>&1; then
     [ .model.display_name,
       (.context_window | select(.context_window_size and .current_usage) |
         "氣力 \(((.context_window_size - ((.current_usage.input_tokens // 0) + (.current_usage.cache_creation_input_tokens // 0) + (.current_usage.cache_read_input_tokens // 0))) / 1000) | floor)k/\((.context_window_size / 1000) | floor)k"),
-      (.rate_limits.five_hour | select(.used_percentage != null) | "時限 \((100 - .used_percentage) | floor)%")
+      (.rate_limits | if .five_hour.used_percentage != null then .five_hour else .seven_day end | select(.used_percentage != null) | "時限 \((100 - .used_percentage) | floor)%")
     ] | map(select(. != null)) | join(" · ")'
 fi

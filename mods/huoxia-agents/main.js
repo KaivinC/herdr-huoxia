@@ -7,7 +7,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
 import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
 import { PaneHead } from "./pane.js";
-import { gaugePair, hoursLeft } from "./hud.js";
+import { gaugePair, hpOf } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
 import { readUsageMany } from "./usage.js";
 import { talkSettingsView, initTalkInputs } from "./talkset.js";
@@ -20,6 +20,9 @@ const ROTATION = [...GIRLS, ...BOYS];
 // 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
 const fmtK = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
+
+// 選中框的光暈（像霓虹燈管）：[離框線的距離（負＝往外）, 顏色]
+const GLOW = [[-1, "#f0a0a0b3"], [-2, "#e8909070"], [-3, "#e0868645"], [-4, "#d87c7c26"], [-5, "#d07a7a12"], [0, "#f0a0a099"], [1, "#e8909055"], [2, "#e0868628"], [3, "#d87c7c10"]];
 
 function avatar(key, status, box, t, dim) {
   const c = CHARS[key];
@@ -227,16 +230,7 @@ export default class HuoxiaAgents extends View {
     const ctxSize = u?.context?.size ?? null;
     const ctxUsed = u?.context?.used ?? null;
     const qi = ctxSize ? ((ctxSize - ctxUsed) / ctxSize) * 100 : null;
-    const five = u?.limits?.five_hour?.used_percentage;
-    const hp = five != null ? 100 - five : null;
-    const reset = u?.limits?.five_hour?.resets_at;
-    let hpLabel = "—/100";
-    if (hp != null) {
-      const left = hoursLeft(reset);
-      hpLabel = `${Math.round(hp)}/100` + (left != null ? `　${left.toFixed(1)}h` : "");
-    }
-    const resetLeft = hoursLeft(reset);
-    const resetLabel = resetLeft != null ? `${resetLeft.toFixed(1)}h` : null;
+    const { hp, label: resetLabel } = hpOf(u); // 5 小時額度，沒有就用每週額度
     const qiLabel = qi != null ? `${fmtK(ctxSize - ctxUsed)}/${fmtK(ctxSize)}` : "—";
 
     return h_flex()
@@ -252,7 +246,9 @@ export default class HuoxiaAgents extends View {
       .when(a.status === "blocked", (el) => el.bg("#be2d2338").border(1).border_color("#ff7a66").shadow_md())
       .when(a.status === "working", (el) => el.bg("#e0782a1f"))
       .when(a.status === "done", (el) => el.bg("#9cc49a1a"))
-      .when(a.focused && a.status !== "blocked", (el) => el.border(1).border_color(t.accent))
+      // 選中的 agent：玫瑰粉發光框（照遊戲立繪框）——亮線一條，內外各疊幾圈漸淡的粉線當光暈
+      .when(a.focused && a.status !== "blocked", (el) => el.relative().border(1).border_color("#ffe2de")
+        .children(GLOW.map(([d, c]) => div().absolute().top(d).left(d).right(d).bottom(d).border(1).border_color(c))))
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .child(

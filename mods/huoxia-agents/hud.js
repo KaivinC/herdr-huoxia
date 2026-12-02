@@ -89,6 +89,18 @@ export function hoursLeft(reset) {
   return Math.max(0, (ms - Date.now()) / 3600000);
 }
 
+// 剩餘時間：兩天內用小時（3.5h），再久用天（3.2d，週額度）。
+export const fmtLeft = (h) => (h == null ? null : h >= 48 ? `${(h / 24).toFixed(1)}d` : `${h.toFixed(1)}h`);
+
+// HP（時限）用哪個額度：有 5 小時的就用它；只有每週額度的方案（例如 Ultra）就用 seven_day。
+export function hpOf(u) {
+  const l = u?.limits;
+  const lim = l?.five_hour?.used_percentage != null ? l.five_hour : l?.seven_day?.used_percentage != null ? l.seven_day : null;
+  if (!lim) return { hp: null, left: null, label: null, weekly: false };
+  const left = hoursLeft(lim.resets_at);
+  return { hp: 100 - lim.used_percentage, left, label: fmtLeft(left), weekly: lim !== l.five_hour };
+}
+
 // 名牌下那條細白導引線：從左邊名牌底下出發，斜斜往下，再延伸到最右邊。
 export function guideLine(color = "#d8d4cc") {
   const path = PathBuilder.stroke(1).move_to("0%", "18%").line_to("2.5%", "96%").line_to("100%", "96%").build();

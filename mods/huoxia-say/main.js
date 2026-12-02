@@ -2,14 +2,14 @@
 // 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none", key: "huoxia-say" }) 打開，
 // props = { terminal, key, status, text }。window 型浮層不搶鍵盤、不會像 toast 那樣 5 秒被收掉；
 // 這裡自己計時 12 秒關。位置／寬度來自 shared("huoxia.geom")（huoxia-status 量到的工作區）。
-// 版面：上面透明，只有立繪的頭肩冒出來；下面一條深色對話帶，稱號＋楷書名字、米白大字台詞、句尾 ◆、
-// 右邊菱形「前往／略過」。點對話帶＝前往，點透明處＝關掉。
+// 版面：上面透明，只有立繪的頭肩冒出來；下面一條深色對話帶，稱號＋楷書名字、米白大字台詞、句尾「下一句」記號（菱形疊 V 字，會動）、
+// 右邊菱形框（frame-*.png）「前往／略過」。點對話帶＝前往，點透明處＝關掉。
 // chars.js / persona.js 是 huoxia-agents 的複本（mod 不能跨資料夾 import）。
 
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run } from "herdr";
-import { CHARS, sprite, aspectOf, exprOf, faceOf, sayHead } from "./chars.js";
+import { CHARS, sprite, aspectOf, exprOf, faceOf, sayHead, SAY_SCALE } from "./chars.js";
 
 // 浮層高度隨角色而定：chars.js 的 sayHeight(key)（talk.js 開浮層時用）。
 const FACE_R = 220; // 立繪臉中心離右緣多遠
@@ -27,18 +27,63 @@ const RECT = [[0, 0], [100, 0], [100, 100], [0, 100]];
 const paint = (bg) => window.paint_path(poly(RECT), bg).size_full();
 const grad = (angle, a, b) => Background.linear_gradient(angle, Background.stop(a, 0), Background.stop(b, 1));
 
-function diamond(size) {
-  const fill = PathBuilder.fill().add_polygon([["50%", "0%"], ["100%", "50%"], ["50%", "100%"], ["0%", "50%"]], true).build();
-  const edge = PathBuilder.stroke(1.5).add_polygon([["50%", "4%"], ["96%", "50%"], ["50%", "96%"], ["4%", "50%"]], true).build();
-  return div().relative().size(size).flex_none()
-    .child(div().absolute().inset_0().child(window.paint_path(fill, grad(135, "#5b6068", "#2a2d31")).size_full()))
-    .child(div().absolute().inset_0().child(window.paint_path(edge, "#d9dce0").size_full()));
+// 右邊按鈕的菱形框（frame-*.png，從 菱形框_預覽.png 去掉棋盤格切出來）：平常金框，滑過去換紅框。
+const FRAME = 44;
+const frameSrc = (hover) => `mods/huoxia-say/frame-${hover ? "red" : "gold"}.png`;
+// 菱形中間的圖示（@2x 圖，畫成一半大）：前往＝切換箭頭、略過＝快轉；滑過換 -hover 版（有光暈，尺寸不同，一律置中）。
+const ICON = {
+  "hx-go": { src: "icon-change", w: 42, h: 38, hw: 54, hh: 46 },
+  "hx-skip": { src: "icon-2x", w: 59, h: 57, hw: 59, hh: 57 },
+};
+// 滑過判斷：overlay 視窗裡 on_hover／.hover 樣式都不可靠（不是沒反應就是一直亮著），
+// 改用 on_window_mouse_move 自己算指標在不在框裡，有變才重畫。
+function frameIcon(id, blocked, hover, setHover) {
+  const ic = ICON[id];
+  const w = (hover ? ic.hw : ic.w) / 2, h = (hover ? ic.hh : ic.h) / 2;
+  return div().id(`${id}-frame`).relative().size(FRAME).flex_none()
+    .on_window_mouse_move((e, cx) => {
+      const q = e.local_position;
+      setHover(id, !!q && q.x >= 0 && q.y >= 0 && q.x <= FRAME && q.y <= FRAME, cx);
+    })
+    .child(image(frameSrc(hover)).absolute().inset_0().size(FRAME))
+    .child(image(`mods/huoxia-say/${ic.src}${hover ? "-hover" : ""}.png`).absolute()
+      .left((FRAME - w) / 2).top((FRAME - h) / 2).w(w).h(h));
+}
+
+// 句尾「下一句」記號：小菱形疊在 V 字上，21 格一輪——前 10 格上下浮動、接著 5 格腳下泛一圈漣漪、最後 6 格靜止。
+const NEXT_FRAMES = 21;
+const NEXT_GEM = PathBuilder.fill().add_polygon([["50%", "0%"], ["80%", "24%"], ["50%", "48%"], ["20%", "24%"]], true).build();
+const NEXT_V = PathBuilder.fill()
+  .add_polygon([["0%", "44%"], ["15%", "31%"], ["50%", "64%"], ["85%", "31%"], ["100%", "44%"], ["50%", "100%"]], true).build();
+const ELLIPSE = PathBuilder.stroke(1.2)
+  .add_polygon(Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2;
+    return [`${50 + 46 * Math.cos(a)}%`, `${50 + 40 * Math.sin(a)}%`];
+  }), true).build();
+
+function nextMark(frame) {
+  const W = 26, H = 30, IW = 16, IH = 18;
+  const bob = frame < 10 ? Math.round(Math.sin((frame / 10) * Math.PI * 2) * 2) : 0;
+  const mark = div().absolute().left((W - IW) / 2).top(2 + bob).w(IW).h(IH)
+    .child(div().absolute().inset_0().child(window.paint_path(NEXT_GEM, CREAM).size_full()))
+    .child(div().absolute().inset_0().child(window.paint_path(NEXT_V, CREAM).size_full()));
+  let box = div().relative().w(W).h(H).flex_none();
+  if (frame >= 10 && frame < 15) {
+    const k = (frame - 10) / 4; // 0 → 1：圈越擴越大、越來越淡
+    const rw = Math.round(14 + 12 * k), rh = Math.round(4 + 3 * k);
+    const alpha = Math.round((1 - 0.75 * k) * 255).toString(16).padStart(2, "0");
+    box = box.child(div().absolute().left((W - rw) / 2).top(2 + IH - rh / 2).w(rw).h(rh)
+      .child(window.paint_path(ELLIPSE, `${CREAM}${alpha}`).size_full()));
+  }
+  return box.child(mark);
 }
 
 export default class HuoxiaSay extends View {
   init(_props, cx) {
     const p = props() ?? {};
     if (p.overlay) cx.timer.after(p.ms ?? 12000, () => closeOverlay(p.overlay));
+    this.frame = 0;
+    cx.timer.every(80, (cx) => { this.frame = (this.frame + 1) % NEXT_FRAMES; cx.notify(); });
   }
 
   render() {
@@ -50,19 +95,22 @@ export default class HuoxiaSay extends View {
     const go = () => { if (p.terminal) run("agent.focus", { terminal: p.terminal }); close(); };
 
     // 半身立繪放右邊：臉中心離右緣 FACE_R，頭在浮層上緣下方一點，身體往下被對話帶蓋住、超出的裁掉。
-    // 立繪大小固定；浮層高＝頭以下固定 288px＋頭頂空間 sayHead(key)。
+    // 立繪放大 SAY_SCALE 倍；浮層高＝頭頂空間 sayHead(key)＋臉到對話帶＋對話帶（chars.js sayHeight）。
     const ex = exprOf(key, m), f = faceOf(key, ex);
-    const sh = Math.round(864 * f.z), sw = Math.round(sh * aspectOf(key, ex));
+    const sh = Math.round(864 * f.z * SAY_SCALE), sw = Math.round(sh * aspectOf(key, ex));
     const headY = sayHead(key); // 頭髮高的角色浮層比較高（talk.js 用 sayHeight 開）
     const face = image(sprite(key, m)).absolute()
       .right(Math.round(FACE_R - (1 - f.cx) * sw)).top(Math.round(headY - f.hy * sh)).w(sw).h(sh);
 
     const ink = m === "blocked" ? "#2a0c09" : "#050505";
-    const button = (id, label, action) => v_flex().id(id).w(46).gap(5).items_center().cursor_pointer()
-      .hover((s) => s.opacity(0.8))
+    const setHover = (id, inside, cx) => {
+      const next = inside ? id : (this.hover === id ? null : this.hover);
+      if (next !== this.hover) { this.hover = next; cx.notify(); }
+    };
+    const button = (id, label, action) => v_flex().id(id).w(52).gap(3).items_center().cursor_pointer()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); action(); })
-      .child(diamond(30))
+      .child(frameIcon(id, m === "blocked", this.hover === id, setHover))
       .child(div().text_size(13).text_color(CREAM).child(label));
 
     return div().id("hx-say").relative().size_full().overflow_hidden()
@@ -80,8 +128,10 @@ export default class HuoxiaSay extends View {
           .child(div().font_family(BRUSH).text_size(14).line_height("22px").text_color(m === "blocked" ? "#ff9a85" : "#e0a464").child(TITLE[key] ?? "")))
         // 台詞
         .child(div().absolute().left(56).right(FACE_R + 300).top(58)
-          .child(div().max_w(820).text_size(18).line_height("28px").max_h(56).overflow_hidden().text_color(CREAM)
-            .child(`${p.text ?? ""}　◆`)))
+          .child(h_flex().items_end().gap(6)
+            .child(div().max_w(820).text_size(18).line_height("28px").max_h(56).overflow_hidden().text_color(CREAM)
+              .child(p.text ?? ""))
+            .child(div().mb(-2).child(nextMark(this.frame ?? 0)))))
         // 菱形按鈕
         .child(h_flex().absolute().right(FACE_R + 150).top(0).bottom(0).gap(10).items_center()
           .child(button("hx-go", "前往", go))

@@ -9,7 +9,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, shared, readTextFile, appHome, checking } from "herdr";
 import { CHARS, sprite, crop } from "./chars.js";
 import { readUsage } from "./usage.js";
-import { gaugeRows, guideLine, hoursLeft, CREAM, NAME_BG } from "./hud.js";
+import { gaugeRows, guideLine, hpOf, CREAM, NAME_BG } from "./hud.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const SUB = "#a9a597";
@@ -108,18 +108,15 @@ export class PaneHead {
     const u = this.usage;
     const size = u?.context?.size, used = u?.context?.used;
     const qi = size ? ((size - used) / size) * 100 : null;
-    const five = u?.limits?.five_hour?.used_percentage;
-    const hp = five != null ? 100 - five : null;
-    const reset = u?.limits?.five_hour?.resets_at;
-    const left = hoursLeft(reset);
-    const hpText = hp != null ? `${Math.round(hp)}/100` + (left != null ? ` · ${left.toFixed(1)}h` : "") : "—/100";
+    const { hp, label } = hpOf(u); // 5 小時額度，沒有就用每週額度
+    const hpText = hp != null ? `${Math.round(hp)}/100` + (label ? ` · ${label}` : "") : "—/100";
     const qiText = qi != null ? `${fmtK(size - used)}/${fmtK(size)}` : "—";
 
     // 血條區：導引線墊底，上面 HP（粗、橘紅）＋數字，下面氣力（細、銀）＋數字。
     const bars = div().relative().flex_1().min_w(0).h_full().overflow_hidden()  // 其餘約 70%
       .child(guideLine())
-      // 左端對齊導引線斜線的底部（guideLine 的 2.5%），右端往左留 48px
-      .child(div().absolute().left("2.5%").right(48).top(7).child(gaugeRows(hp, hpText, qi, qiText, { hpH: 10, qiH: 4, size: 11 })));
+      // 左端離導引線斜線的底部（guideLine 的 2.5%）再往右一點，右端往左留 48px
+      .child(div().absolute().left("3%").right(48).top(7).child(gaugeRows(hp, hpText, qi, qiText, { hpH: 10, qiH: 4, size: 11 })));
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()

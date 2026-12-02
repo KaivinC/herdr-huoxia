@@ -3,7 +3,7 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
-import { View, div, svg, PathBuilder, Background } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window as appWindow, layout } from "herdr";
 
@@ -68,22 +68,36 @@ function gameDate(d = new Date()) {
 }
 
 // 角括號框（設計稿：只有左上、右下兩個角）。
-function corners(color, len = 8) {
+// 門派框（方框_預覽.png，約縮成一半畫）：半透明底、外圈暗影、細框線＋左右第二條直線、四角回紋結（corner-*.png）。
+// 選中的用粉框：白框線、往內漸淡的粉光。
+const SQ = {
+  gray: { fill: "#382e2880", line: "#c3ab9dc4", line2: "#d6baadd9", glow: [] },
+  pink: { fill: "#3a2f2980", line: "#f6f1eef0", line2: "#fffffff5",
+    glow: [[0, "#c5908a8c"], [2, "#c5998f9c"], [3, "#b4877e70"], [4, "#a5787050"], [5, "#966c6638"], [6, "#825e5622"], [7, "#6e504a12"]] },
+};
+const SQ_SHADOW = [[-1, "#0000006e"], [-2, "#00000033"], [-3, "#00000014"]];
+function squareFrame(on) {
+  const k = on ? "pink" : "gray", c = SQ[k];
+  const ring = ([d, col]) => div().absolute().top(d).left(d).right(d).bottom(d).border(1).border_color(col);
+  const corner = (pos) => {
+    const el = image(`mods/huoxia-spaces/corner-${k}-${pos}.png`).absolute().w(13).h(11);
+    const y = pos[0] === "t" ? el.top(0) : el.bottom(0);
+    return pos[1] === "l" ? y.left(0) : y.right(0);
+  };
   return [
-    div().absolute().left(0).top(0).size(len).border_l(1).border_t(1).border_color(color),
-    div().absolute().right(0).bottom(0).size(len).border_r(1).border_b(1).border_color(color),
+    div().absolute().inset_0().bg(c.fill),
+    ...SQ_SHADOW.map(ring),
+    ...c.glow.map(ring),
+    ring([1, c.line]),
+    div().absolute().left(3).top(1).bottom(1).w(1).bg(c.line2),
+    div().absolute().right(3).top(1).bottom(1).w(1).bg(c.line2),
+    ...["tl", "tr", "bl", "br"].map(corner),
   ];
-}
-
-// 選中門派的紅色漸層底（設計稿 rgba(168,40,30,.92) → .35）。.bg() 不吃漸層，用 paint_path 鋪一層。
-function redWash() {
-  const path = PathBuilder.fill().add_polygon([["0%", "0%"], ["100%", "0%"], ["100%", "100%"], ["0%", "100%"]], true).build();
-  return div().absolute().inset_0().child(window.paint_path(path,
-    Background.linear_gradient(90, Background.stop("#a8281eeb", 0), Background.stop("#a8281e59", 1))).size_full());
 }
 
 const FLAG = { blocked: ["◆ 求援", "#ff7a66"], done: ["◆ 功成", "#9cc49a"], working: ["◇ 修練中", "#e8a05a"] };
 const BRUSH = "Zhi Mang Xing";
+const SERIF = "Noto Serif TC"; // 遊戲 HUD 數字用的宋體
 
 // Keep the whole leading emoji in the avatar (same rule in spaces and picker).
 // Newer pictographs such as 🖥 may be drawn as emoji without VS16. A trailing
@@ -503,9 +517,8 @@ export default class Spaces extends View {
       .py(5)
       .flex_none()
       .justify_center()
-      .when(on, (el) => el.child(redWash()))
-      .when(!on, (el) => el.bg("#ffffff0a").hover((s) => s.bg("#ffffff16")))
-      .when(!tree, (el) => el.children(corners("#c9ccd1")))
+      .children(squareFrame(on))
+      .when(!on, (el) => el.hover((s) => s.bg("#ffffff0c")))
       .when(Boolean(tree), (el) => el.ml(16))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
@@ -589,15 +602,19 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    // 設計稿的頂部 HUD：左邊黑框大數字（Agent 數），右邊毛筆日期，下面「待命 ◆◇◇ N 人求援」。
+    // 設計稿的頂部 HUD：左邊深灰框宋體大數字（Agent 數），右邊毛筆日期，下面「待命 ◆◇◇ N 人求援」。
     const ag = agents();
     const blocked = ag.filter(a => a.status === "blocked").length;
     const n = Math.min(ag.length, 6), on = Math.min(ag.filter(a => a.status === "working").length, n);
     const diamonds = "◆".repeat(on) + "◇".repeat(n - on); // 修練中的數量，一律從最左邊亮起
     const hud = h_flex().flex_none().gap(12).px(14).pt(10).pb(0).items_center()
-      .child(v_flex().w(54).h(50).flex_none().items_center().justify_center().bg("#00000073").border_b(2).border_color("#c9ccd1")
-        .child(div().text_size(26).line_height("28px").font_weight(600).text_color("#ece6d6").child(String(ag.length)))
-        .child(div().text_size(10.5).line_height("13px").text_color("#ece6d6").child("Agent")))
+      // 照遊戲的「102 / 貢獻度」：深灰底、邊緣柔柔淡出，宋體大數字，細白線，下面小字
+      .child(v_flex().relative().w(64).h(58).flex_none().items_center().justify_center().bg("#1c1c1ae0")
+        .children([[-1, "#1c1c1aa0"], [-2, "#1c1c1a60"], [-3, "#1c1c1a30"], [-4, "#1c1c1a12"]].map(([d, c]) =>
+          div().absolute().top(d).left(d).right(d).bottom(d).border(1).border_color(c)))
+        .child(div().font_family(SERIF).text_size(30).line_height("32px").font_weight(600).text_color("#f1ece0").child(String(ag.length)))
+        .child(div().w(50).h(1).my(1).bg("#e8e2d4c0"))
+        .child(div().font_family(SERIF).text_size(12).line_height("15px").font_weight(500).text_color("#e4ddcc").child("Agent")))
       .child(v_flex().flex_1().min_w(0).justify_center().gap(2)
         .child(div().id("hx-date").font_family(BRUSH).text_size(23).line_height("26px").whitespace_nowrap().text_color("#f4efe2")
           .cursor_pointer().hover((s) => s.text_color("#f3a25a"))
@@ -605,7 +622,7 @@ export default class Spaces extends View {
           .child(gameDate()))
         .child(h_flex().gap(8).items_center().text_size(12).text_color("#cfc8b6")
           .child("待命")
-          .child(div().text_color("#e0782a").child(diamonds || "◇"))
+          .child(h_flex().gap(4).items_center().text_color("#e0782a").children([...(diamonds || "◇")].map((d) => div().child(d))))
           .when(blocked > 0, el => el.child(div().text_size(11).text_color("#ff7a66").child(`${blocked} 人求援`)))));
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .when(!collapsed, el => el.child(hud))
