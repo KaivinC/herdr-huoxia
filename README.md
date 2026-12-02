@@ -6,11 +6,28 @@
 
 > 本專案中所有圖片資產皆歸原始開發者**鳥熊**所有。這是非官方、非商業的同人作品，圖片取自 [LoM-wiki](https://github.com/Mr-Smilin/LoM-wiki)。
 
-## 安裝
+## 安裝與更新
 
-1. 把 `layouts/`、`themes/`、`mods/`、`fonts/`、`backgrounds/`、`assets/` 複製進 `~/.config/herdr-app/`。
-2. 重開 Herdr（字型要重開才會載入）。
-3. 按 `Ctrl+Shift+L` 切到 **huoxia** 版面。
+需要 [git](https://git-scm.com)（或 [GitHub CLI](https://cli.github.com)），以及這個 repo 的存取權限。
+
+**Windows（PowerShell）**
+
+```powershell
+git clone https://github.com/KaivinC/herdr-huoxia; cd herdr-huoxia
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+**macOS／Linux**
+
+```sh
+git clone https://github.com/KaivinC/herdr-huoxia && cd herdr-huoxia && sh install.sh
+```
+
+**更新**：在同一個資料夾執行 `git pull`，再跑一次 `install.ps1`／`install.sh`。
+
+- 選的角色、表情、背景、報信設定、用量資料都會保留。只有 `mods/huoxia-*` 裡自己改過的檔案會被新版蓋掉。
+- 第一次裝或有新字型時，要把 Herdr 整個關掉再打開。終端機和 agent 不會中斷。
+- Herdr 開著的話，腳本會自動切到 **huoxia** 版面；不然打開後按 `Ctrl+Shift+L` 切過去。
 
 ## 使用
 
