@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This license covers only the code and configuration in this repository
-(layouts/, themes/, mods/ scripts). It does NOT cover:
-
-- Image assets in assets/ and backgrounds/: all rights belong to 鳥熊 Studio
-  (Kotobuki Studio), the developer of 活俠傳 (Legend of Mortal). See README.md.
-- Fonts in fonts/: each is under the SIL Open Font License 1.1 (see fonts/OFL-*.txt).
