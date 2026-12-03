@@ -32,19 +32,18 @@ export default class WorkspaceChrome extends View {
   render() {
     const t = theme();
     const collapsed = narrow();
-    // 側欄和工作區之間的細長條（layout 的 sidebar-handle）：側欄開著時中間一個「‹」小把手，點了收起側欄；
-    // 收起來後整條留在最左邊，點哪裡都打開。工作區左邊那條分隔線也由這裡畫（root 的 divider 設成 0）。
+    // 側欄收起來時左邊那一整條（layout 的 sidebar-handle，平常是 hidden，由 huoxia-agents 的 agents-watch 跟著側欄開關）：
+    // 中間一個「›」，點哪裡都打開側欄。側欄開著時的「‹」在 huoxia-agents 的 Agent 列表右上角。
     if (props()?.handle) {
-      const hidden = Boolean(find(layout(), "sidebar")?.hidden);
-      const tab = div().w(12).h(52).flex().items_center().justify_center().rounded(3)
-        .bg(this.hoverHandle ? "#c9ccd133" : "#c9ccd114").text_color(this.hoverHandle ? t.foreground : t.muted)
-        .child(svg(`mods/huoxia-chrome/chevron-${hidden ? "right" : "left"}.svg`).size(11));
+      const on = Boolean(this.hoverHandle);
       const hover = (h, cx) => { if (this.hoverHandle !== h) { this.hoverHandle = h; cx.notify(); } };
-      return v_flex().size_full().items_center().justify_center().bg(t.chrome).border_r(1).border_color(t.border)
-        .when(hidden, el => el.id("sidebar-strip").cursor_pointer().tooltip("打開側欄").on_hover(hover)
-          .hover(s => s.bg(t.hover)).on_click(() => run("layout.show", { id: "sidebar" })).child(tab))
-        .when(!hidden, el => el.child(tab.id("sidebar-collapse").cursor_pointer().tooltip("收合側欄").on_hover(hover)
-          .on_click(() => run("layout.hide", { id: "sidebar" }))));
+      // chrome 疊兩層，跟側欄同色（側欄是 layout 背景＋mod 背景兩層）。
+      return v_flex().size_full().bg(t.chrome).child(v_flex().id("sidebar-strip").size_full().items_center().justify_center()
+        .bg(t.chrome).border_r(1).border_color(t.border).cursor_pointer().tooltip("打開側欄").on_hover(hover)
+        .hover(s => s.bg(t.hover)).on_click(() => run("layout.show", { id: "sidebar" }))
+        .child(div().w(12).h(52).flex().items_center().justify_center().rounded(3)
+          .bg(on ? "#c9ccd133" : "#c9ccd114").text_color(on ? t.foreground : t.muted)
+          .child(svg("mods/huoxia-chrome/chevron-right.svg").size(11))));
     }
     if (props()?.footer) {
       const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)

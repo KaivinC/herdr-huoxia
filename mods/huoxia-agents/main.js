@@ -3,9 +3,9 @@
 // sub-agent（agent 用 hc run 開出來的終端機）列在它的 parent 卡片底下：點一下，有 pane 的跳過去，沒有的開 peek。
 // Claude Code 讀 statusline 用量檔，Codex 讀對應終端的狀態列。
 
-import { View, div, image } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
+import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand, layout } from "herdr";
 import { CHARS, GIRLS, BOYS, exprOf, faceFile } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf, qiOf } from "./hud.js";
@@ -44,6 +44,12 @@ function tree(all, addr, lead = [], seen = new Set()) {
     const last = i === kids.length - 1;
     return [{ t: k, lines: [...lead, last ? "└" : "├"] }, ...tree(all, k.address, [...lead, last ? "" : "│"], seen)];
   });
+}
+
+function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const c of node?.children ?? []) { const f = findNode(c, id); if (f) return f; }
+  return null;
 }
 
 // 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
@@ -286,6 +292,10 @@ export default class HuoxiaAgents extends View {
 
   // 報信看守：agent 剛變成功成／求援 → 背景叫 AI 用它的角色寫一句報信台詞（talk.js）。
   watch(cx) {
+    // 側欄收起來時才顯示左邊那條「›」細條（sidebar-handle），開著時它整條拿掉、不佔位置（「‹」改畫在側欄裡）。
+    // 在這裡同步，Ctrl+Shift+B 開關側欄也跟得上。
+    const root = layout(), sb = findNode(root, "sidebar"), strip = findNode(root, "sidebar-handle");
+    if (sb && strip && Boolean(sb.hidden) === Boolean(strip.hidden)) run(sb.hidden ? "layout.show" : "layout.hide", { id: "sidebar-handle" });
     if (!this.talking) return;
     const every = agents(), terms = terminals();
     this.listed = new Map(every.map((a) => [a.address, a.status]));
@@ -470,8 +480,15 @@ export default class HuoxiaAgents extends View {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
+      .relative()
+      // 收合側欄的「‹」：貼在側欄右緣，中心對齊下面的水墨分隔線（線在第 14＋8＝22px），不另外佔位置。
+      // 區塊頂端以外會被裁掉，所以水墨那列上面多留 14px，小籤才能上下等長。
+      .child(div().id("sidebar-collapse").absolute().top(0).right(0).w(12).h(44).flex().items_center().justify_center().rounded_l(4)
+        .cursor_pointer().tooltip("收合側欄").bg("#c9ccd114").text_color(t.muted).hover((s) => s.bg("#c9ccd138").text_color(t.foreground))
+        .on_click(() => run("layout.hide", { id: "sidebar" }))
+        .child(svg("mods/huoxia-chrome/chevron-left.svg").size(11)))
       // 跟上面 Terminal 列表的分隔：一筆水墨（ink-line.svg），取代原本的細線。
-      .child(div().flex_none().h(16).px(4).child(image("mods/huoxia-agents/ink-line.svg").w(260).h(16)))
+      .child(div().flex_none().h(30).pt(14).px(4).child(image("mods/huoxia-agents/ink-line.svg").w(260).h(16)))
       .child(
         h_flex()
           .px(14)

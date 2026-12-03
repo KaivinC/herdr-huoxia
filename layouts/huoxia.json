@@ -9,7 +9,7 @@
   "background": { "image": "backgrounds/tangmen-day.webp", "fit": "cover" },
   "terminal_padding": [14, 12],
   "terminal_opacity": 0,
-  "divider": { "width": 0, "color": "border" },
+  "divider": { "width": 1, "color": "border" },
   "children": [
     {
       "id": "sidebar",
@@ -34,7 +34,7 @@
           "content": { "mod": "huoxia-chrome", "props": { "footer": true } } }
       ]
     },
-    { "id": "sidebar-handle", "type": "block", "size": { "px": 16 }, "resizable": false, "background": "chrome",
+    { "id": "sidebar-handle", "type": "block", "size": { "px": 16 }, "resizable": false, "hidden": true,
       "content": { "mod": "huoxia-chrome", "props": { "handle": true } } },
     {
       "id": "work",
