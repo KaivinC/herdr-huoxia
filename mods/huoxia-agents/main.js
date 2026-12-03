@@ -6,7 +6,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
-import { CHARS, GIRLS, BOYS, sprite, spriteFile, crop } from "./chars.js";
+import { CHARS, GIRLS, BOYS, exprOf, faceFile } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
@@ -55,7 +55,6 @@ const GLOW = [[-1, "#f0a0a0b3"], [-2, "#e8909070"], [-3, "#e0868645"], [-4, "#d8
 
 function avatar(key, status, box, t, dim, e) {
   const c = CHARS[key];
-  const r = crop(key, box, status, e);
   return div()
     .relative()
     .size(box)
@@ -64,7 +63,7 @@ function avatar(key, status, box, t, dim, e) {
     .bg(c.tile)
     .border(1)
     .border_color(t.input)
-    .child(image(e ? spriteFile(key, e) : sprite(key, status)).absolute().left(r.left).top(r.top).w(r.w).h(r.h))
+    .child(image(faceFile(key, e ?? exprOf(key, status))).size_full())
     .when(dim, (el) => el.child(div().absolute().inset_0().bg("#0c0f14a0")));
 }
 
