@@ -5,7 +5,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window as appWindow, layout } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window as appWindow, layout } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -604,7 +604,11 @@ export default class Spaces extends View {
     }
     // 設計稿的頂部 HUD：左邊深灰框宋體大數字（Agent 數），右邊毛筆日期，下面「待命 ◆◇◇ N 人求援」。
     const ag = agents();
-    const blocked = ag.filter(a => a.status === "blocked").length;
+    // 沒有 pane 的 sub-agent 不在 agents() 裡：卡住的也算進求援人數。
+    const listed = new Set(ag.map((a) => a.address)), terms = terminals(), byAddr = new Map(terms.map((k) => [k.address, k]));
+    const under = (k, n = 0) => n < 20 && Boolean(k?.parent) && (listed.has(k.parent) || under(byAddr.get(k.parent), n + 1));
+    const subsBlocked = terms.filter((k) => k.state === "live" && !listed.has(k.address) && (k.status === "blocked" || k.status === "error") && under(k)).length;
+    const blocked = ag.filter(a => a.status === "blocked").length + subsBlocked;
     const n = Math.min(ag.length, 6), on = Math.min(ag.filter(a => a.status === "working").length, n);
     const diamonds = "◆".repeat(on) + "◇".repeat(n - on); // 修練中的數量，一律從最左邊亮起
     const hud = h_flex().flex_none().gap(12).px(14).pt(10).pb(0).items_center()
