@@ -5,7 +5,7 @@
 // 使用者在 Herdr 裡隨時可以改（huoxia-expr 視窗）：存在 shared("huoxia.expr")[key][status]，比這裡的預設優先。
 // 這個檔有四份（huoxia-agents / huoxia-toast / huoxia-say / huoxia-expr），mod 不能跨資料夾 import，改時一起改。
 
-import { shared } from "herdr";
+import { shared, settings } from "herdr";
 
 export const CHARS = {
   girl_0: { name: "唐默鈴", group: "girls", a: 0.428, cx: 0.48, cy: 0.52, tile: "#5a2a2e", expr: { working: "special3", done: "proud", blocked: "special2", idle: "normal" } },
@@ -88,8 +88,10 @@ export function faceOf(key, e) {
   return { cx: f.cx ?? c.cx, hy: f.cy != null ? cy - 0.035 : (c.hy ?? cy - 0.035), z: (c.z ?? 1) * (f.z ?? 1) };
 }
 
-// 頭像用 tools/faces.py 裁好的臉（邊長跟它的 SIZES 一起改），挑至少 2 倍 box 的那份。
+// 頭像用 tools/faces.py 裁好的臉（邊長跟它的 SIZES 一起改），挑不小於 box × Herdr zoom × 2 的最小那份。
+// mod 拿不到系統縮放，2 是假設最差的 200%／Retina 螢幕，圖才不會被放大。
 export function faceFile(key, e, box) {
-  const n = [48, 96, 128].find((n) => n >= box * 2) ?? 128;
+  const px = box * (settings()?.zoom ?? 1) * 2;
+  const n = [48, 64, 96, 128].find((n) => n >= px) ?? 128;
   return `assets/huoxia/faces/${n}/${key}/${e}.webp`;
 }
