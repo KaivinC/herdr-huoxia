@@ -9,7 +9,7 @@
   "background": { "image": "backgrounds/tangmen-day.webp", "fit": "cover" },
   "terminal_padding": [14, 12],
   "terminal_opacity": 0,
-  "divider": { "width": 1, "color": "border" },
+  "divider": { "width": 0, "color": "border" },
   "children": [
     {
       "id": "sidebar",
@@ -34,6 +34,8 @@
           "content": { "mod": "huoxia-chrome", "props": { "footer": true } } }
       ]
     },
+    { "id": "sidebar-handle", "type": "block", "size": { "px": 16 }, "resizable": false, "background": "chrome",
+      "content": { "mod": "huoxia-chrome", "props": { "handle": true } } },
     {
       "id": "work",
       "type": "column",
@@ -60,7 +62,7 @@
                   "lone": true,
                   "veil": 0.4,
                   "border": { "width": 1, "color": "border" },
-                  "focus": { "width": 0, "color": "#00000000" },
+                  "focus": { "width": 1, "color": "border" },
                   "header": {
                     "content": { "mod": "huoxia-agents" },
                     "height": 48,
@@ -91,6 +93,8 @@
             }
           ]
         },
+        { "id": "agents-watch", "type": "block", "size": { "px": 0 },
+          "content": { "mod": "huoxia-agents", "props": { "watch": true } } },
         { "id": "status", "type": "block", "size": { "px": 28 },
           "content": { "mod": "huoxia-status" } }
       ]

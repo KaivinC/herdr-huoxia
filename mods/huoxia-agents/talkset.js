@@ -3,16 +3,18 @@
 //     source: "ai",       // "ai"＝用選定模型寫台詞；"fixed"＝固定句
 //     model: "gpt-6-luna",
 //     name: "",           // 你的名字（空＝趙活）：角色的叫法照它套，例如 {姓}師兄、阿{名}
-//     call: "" }          // 統一稱呼（空＝各角色自己的叫法）；唐錚的「廢物」不受影響
+//     call: "",           // 統一稱呼（空＝各角色自己的叫法）；唐錚的「廢物」不受影響
+//     codexPath: "",      // codex／claude 的完整路徑（空＝自動找，見 talk.js candidates）
+//     claudePath: "" }
 // talk.js 讀它決定怎麼寫台詞；main.js 讀 on 決定要不要報。
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { shared, setShared, closeOverlay, props, theme } from "herdr";
+import { shared, setShared, closeOverlay, props, theme, window } from "herdr";
 import { CHARS } from "./chars.js";
 import { callOf } from "./persona.js";
 
-export const TALK_DEFAULT = { on: true, source: "ai", model: "gpt-6-luna", name: "", call: "" };
+export const TALK_DEFAULT = { on: true, source: "ai", model: "gpt-6-luna", name: "", call: "", codexPath: "", claudePath: "" };
 export function talkSettings() {
   const settings = { ...TALK_DEFAULT, ...(shared("huoxia.talk") ?? {}) };
   if (settings.model !== "sonnet") settings.model = TALK_DEFAULT.model;
@@ -36,6 +38,10 @@ export function talkSettingsView() {
       .child(div().flex_1().text_size(15).font_bold().child("報信設定"))
       .child(div().id("ts-close").px(10).py(3).text_size(12).border(1).border_color(t.input).cursor_pointer()
         .hover((x) => x.bg(t.hover)).on_click(() => closeOverlay(props().overlay)).child("關閉")))
+    // 找不到 codex／claude 時由 talk.js 彈出來（props().missing）：最上面說明，下面路徑欄直接填。
+    .when(Boolean(props()?.missing), (el) => el.child(div().px(10).py(8).bg("#be2d2338").border(1).border_color("#ff7a66")
+      .text_size(12.5).text_color(t.foreground)
+      .child(`找不到 ${props().missing}，這次報信先用固定句。請在下面「${props().missing} 路徑」填它的完整路徑，下次報信就會用。`)))
     .child(label("Agent 功成／求援時"))
     .child(opt("ts-on", s.on, "跳出角色對話框", "由那個 Agent 的角色來報信", () => set({ on: true })))
     .child(opt("ts-off", !s.on, "不報信", "只保留 Herdr 原本的提示音", () => set({ on: false })))
@@ -48,14 +54,15 @@ export function talkSettingsView() {
       .when(s.source === "ai", (el) => el
         .child(label("模型"))
         .child(h_flex().gap(6).children(MODELS.map(([m, name, sub]) =>
-          opt(`ts-m-${m}`, s.model === m, name, sub, () => set({ model: m })).flex_1())))));
+          opt(`ts-m-${m}`, s.model === m, name, sub, () => set({ model: m })).flex_1())))
+        .child(pathView(label, s.model === "sonnet" ? "claude" : "codex"))));
 }
 
 // 文字欄（名字、統一稱呼）：打字時直接存回 shared("huoxia.talk")。
 // InputState 只能在 View 的 init() 建：main.js 開報信設定時呼叫 initTalkInputs()。
 const inputs = {};
 export function initTalkInputs() {
-  for (const [f, ph] of [["name", "趙活"], ["call", "留空＝各角色自己的叫法，例如 老大"]]) {
+  for (const [f, ph] of [["name", "趙活"], ["call", "留空＝各角色自己的叫法，例如 老大"], ["codexPath", "留空＝自動找"], ["claudePath", "留空＝自動找"]]) {
     const st = inputs[f] = InputState.new({ value: talkSettings()[f] ?? "", placeholder: ph });
     st.on("change", () => setShared("huoxia.talk", { ...talkSettings(), [f]: st.value().trim() }));
   }
@@ -80,4 +87,19 @@ function addressView(label) {
       .child(div().flex_1().child(field("call"))))
     .child(div().text_size(11.5).text_color(t.muted)
       .child(SAMPLE.map((k) => `${CHARS[k].name}→${callOf(k)}`).join("　") + "（唐錚的口頭禪不改）"));
+}
+
+// 程式路徑：選的模型要用的 codex／claude 在哪。留空自動找；下面一行顯示上次實際用到的（或找不到）。
+function pathView(label, kind) {
+  const t = theme();
+  const used = (shared("huoxia.talkBin") ?? {})[kind];
+  const eg = window()?.platform === "windows"
+    ? (kind === "codex" ? "C:\\Users\\你\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe" : "C:\\Users\\你\\.local\\bin\\claude.exe")
+    : (kind === "codex" ? "/opt/homebrew/bin/codex" : "~/.local/bin/claude");
+  return v_flex().gap(5)
+    .child(label(`${kind} 路徑`))
+    .child(field(kind === "codex" ? "codexPath" : "claudePath"))
+    .child(div().text_size(11).text_color(used === null ? t.blocked : t.muted).child(
+      used === null ? `上次找不到 ${kind}，請填完整路徑，例如 ${eg}`
+        : used ? `目前用：${used}` : `例如 ${eg}`));
 }

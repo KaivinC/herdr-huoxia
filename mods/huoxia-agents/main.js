@@ -91,35 +91,42 @@ export default class HuoxiaAgents extends View {
       return;
     }
     if (props()?.talkSettings) { initTalkInputs(); return; }
+    if (props()?.agentMenu) return; // 狀態列「N Agent」彈出的選單（agentMenu()）
     this.tab = "girls";
     if (props()?.picker) {
       const cur = (shared("huoxia.chars") ?? {})[props().address];
       if (cur && CHARS[cur]?.group === "boys") this.tab = "boys";
       return;
     }
+    // 報信看守（layout 裡一個看不見的區塊，props().watch）：盯著 agent 狀態發報信、接「預覽報信」等指令。
+    // 不放在側欄裡，側欄收起來時才不會跟著停掉。
+    if (props()?.watch) {
+      this.lastStatus = {}; // 上次看到的狀態，用來抓「剛變成功成／求援」的那一刻
+      if (checking()) return;
+      this.talking = true;
+      // 「活俠傳：預覽報信」：不用等 agent 做完，直接秀一則對話框（停 60 秒，點掉就關）。
+      cx.spawn(async (cx) => {
+        for (;;) {
+          const c = await nextCommand();
+          if (c === "talk-settings") {
+            openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 720, props: { talkSettings: true } });
+            continue;
+          }
+          if (c !== "preview") continue;
+          const list = agents();
+          const a = list.find((x) => x.focused) ?? list[0];
+          const map = shared("huoxia.chars") ?? {};
+          const key = (a && map[a.address]) || "girl_2";
+          const blocked = (this.previewN = (this.previewN ?? 0) + 1) % 2 === 0;
+          say(a?.address ?? null, key, blocked ? "blocked" : "done",
+            blocked ? "這是求援時的樣子：我卡在一個問題上，等你回話。" : "這是功成時的樣子：交代的活兒做完了，回來看看吧。", 60000);
+        }
+      });
+      return;
+    }
     this.usage = {};
     this.sl = {}; this.slAt = {}; this.slMsg = {}; this.slBusy = {}; // statusline 檢查／一鍵設定（setup.js）
-    this.lastStatus = {}; // 上次看到的狀態，用來抓「剛變成功成／求援」的那一刻
     if (checking()) return;
-    this.talking = true;
-    // 「活俠傳：預覽報信」：不用等 agent 做完，直接秀一則對話框（停 60 秒，點掉就關）。
-    cx.spawn(async (cx) => {
-      for (;;) {
-        const c = await nextCommand();
-        if (c === "talk-settings") {
-          openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 640, props: { talkSettings: true } });
-          continue;
-        }
-        if (c !== "preview") continue;
-        const list = agents();
-        const a = list.find((x) => x.focused) ?? list[0];
-        const map = shared("huoxia.chars") ?? {};
-        const key = (a && map[a.address]) || "girl_2";
-        const blocked = (this.previewN = (this.previewN ?? 0) + 1) % 2 === 0;
-        say(a?.address ?? null, key, blocked ? "blocked" : "done",
-          blocked ? "這是求援時的樣子：我卡在一個問題上，等你回話。" : "這是功成時的樣子：交代的活兒做完了，回來看看吧。", 60000);
-      }
-    });
     this.refresh(cx);
     cx.timer.every(8000, (cx) => this.refresh(cx));
   }
@@ -277,6 +284,89 @@ export default class HuoxiaAgents extends View {
       );
   }
 
+  // 報信看守：agent 剛變成功成／求援 → 背景叫 AI 用它的角色寫一句報信台詞（talk.js）。
+  watch(cx) {
+    if (!this.talking) return;
+    const every = agents(), terms = terminals();
+    this.listed = new Map(every.map((a) => [a.address, a.status]));
+    const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
+    const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));
+    // 側欄收起來時沒人分配角色：這裡也分配（同一份 shared("huoxia.chars")）。
+    const map = this.assign([...every, ...kids.filter((k) => !this.listed.has(k.address))], new Set(kids.map((k) => k.address)));
+    const nested = new Set(kids.map((k) => k.address));
+    const list = every.filter((a) => !nested.has(a.address));
+    for (const a of every) {
+      const before = this.lastStatus[a.address];
+      // 求援但你正看著它 → Herdr 不會發通知，這裡也不報。
+      if (before && before !== a.status && (a.status === "done" || (a.status === "blocked" && !a.focused)) && map[a.address]) {
+        const key = map[a.address], status = a.status, snap = { ...a };
+        cx.spawn(async () => { await writeTalk(snap, key, status); });
+      }
+      this.lastStatus[a.address] = a.status;
+    }
+    // 沒有 pane 的 sub-agent 卡住了：由它自己的角色求援（「前往」會跳到那個 sub-agent）。
+    for (const a of list) {
+      for (const { t: k } of trees.get(a.address)) {
+        if (this.listed.has(k.address)) continue;
+        const st = kidStatus(k, this.listed), before = this.lastStatus[k.address];
+        if (before && before !== st && st === "blocked" && map[k.address]) {
+          const key = map[k.address], snap = { address: k.address, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
+          cx.spawn(async () => { await writeTalk(snap, key, "blocked"); });
+        }
+        this.lastStatus[k.address] = st;
+      }
+    }
+  }
+
+  // 側欄的排序（狀態列的 agent 選單也照這個）：釘選的在最上面，其餘照第一次出現的先後（新的在上），狀態改變不換位置。
+  // seq 是「最近變動」，狀態一改就會變，所以不用它；第一次看到的順序記在 localStorage，重開也一樣。
+  // 已經列在某張卡片底下的（有 pane 的 sub-agent）不再自己佔一張卡片：list 只有最上層，trees 是各自底下的 sub-agent。
+  ordered() {
+    const every = agents();
+    const terms = terminals();
+    const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
+    const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));
+    const nested = new Set(kids.map((k) => k.address));
+    if (!this.firstSeen) { try { this.firstSeen = JSON.parse(localStorage.getItem("firstSeen") ?? "{}") || {}; } catch { this.firstSeen = {}; } }
+    const fs = this.firstSeen;
+    const fresh = every.filter((a) => fs[a.address] == null).sort((x, y) => x.seq - y.seq);
+    if (fresh.length) {
+      let n = Math.max(0, ...Object.values(fs));
+      for (const a of fresh) fs[a.address] = ++n;
+      const live = new Set(every.map((a) => a.address));
+      // 關掉的只在記太多時才清（剛啟動時遠端機器還沒連上，馬上清會讓它們重連後跑到最上面）
+      const keys = Object.keys(fs); if (keys.length > 300) for (const k of keys) if (!live.has(k)) delete fs[k];
+      try { localStorage.setItem("firstSeen", JSON.stringify(fs)); } catch {}
+    }
+    const list = every.filter((a) => !nested.has(a.address)).sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
+    return { every, trees, kids, list };
+  }
+
+  // 狀態列點「N Agent」彈出的選單：順序跟側欄一樣，有 pane 的 sub-agent 縮排列在 parent 底下；點一個就跳過去（跨 space 也行）。
+  agentMenu(t) {
+    const close = () => { const o = props()?.overlay; if (o) closeOverlay(o); };
+    const map = shared("huoxia.chars") ?? {};
+    const { every, trees, list } = this.ordered();
+    const byAddr = new Map(every.map((a) => [a.address, a]));
+    const rows = list.flatMap((a) => [{ a, sub: false }, ...trees.get(a.address).filter((s) => byAddr.has(s.t.address)).map((s) => ({ a: byAddr.get(s.t.address), sub: true }))]);
+    return v_flex().id("hx-agent-menu").size_full().p(6).gap(2).bg(t.popover).text_color(t.foreground).overflow_y_scrollbar()
+      .children(rows.map(({ a, sub }) => {
+        const key = CHARS[map[a.address]] ? map[a.address] : "girl_2";
+        const session = clean(a.title) || a.tab_name || a.space_name || a.address;
+        const idle = a.status === "idle" && !a.focused;
+        return h_flex().id(`menu-${a.address}`).h(44).flex_none().px(6).when(sub, (el) => el.pl(26)).gap(8).items_center().rounded(6).cursor_pointer()
+          .when(a.focused, (el) => el.bg(t.accent + "33"))
+          .when(a.status === "blocked", (el) => el.bg("#be2d2338"))
+          .hover((s) => s.bg(t.hover))
+          .on_click(() => { run("agent.focus", { terminal: a.address }); close(); })
+          .child(avatar(key, a.status, sub ? 28 : 34, t, idle, key === SUB_CHAR ? subExpr(a.address) : undefined))
+          .child(v_flex().flex_1().min_w(0)
+            .child(div().truncate().text_size(12.5).font_bold().text_color(idle ? t.muted : t.foreground).child(session))
+            .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name, a.tab_name].filter(Boolean).join(" · "))))
+          .child(div().flex_none().text_size(11).text_color(t[a.status] ?? t.dim).child(WORD[a.status] ?? a.status));
+      }));
+  }
+
   card(t, a, key) {
     const u = this.usage[a.address];
     const session = clean(a.title) || a.tab_name || a.space_name || a.address;
@@ -369,55 +459,13 @@ export default class HuoxiaAgents extends View {
     const t = theme();
     if (props()?.picker) return this.picker(t);
     if (props()?.talkSettings) return talkSettingsView();
-    const every = agents();
+    if (props()?.agentMenu) return this.agentMenu(t);
+    if (props()?.watch) { this.watch(cx); return div(); }
+    const { every, trees, kids, list } = this.ordered();
     this.listed = new Map(every.map((a) => [a.address, a.status]));
-    const terms = terminals();
-    const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
     // sub-agent 也各有角色（預設趙活，有沒有 pane 都一樣）。
-    const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));
     const map = this.assign([...every, ...kids.filter((k) => !this.listed.has(k.address))], new Set(kids.map((k) => k.address)));
-    // 已經列在某張卡片底下的（有 pane 的 sub-agent）不再自己佔一張卡片。
-    const nested = new Set(kids.map((k) => k.address));
-    // 排序：釘選的在最上面，其餘照第一次出現的先後（新的在上），狀態改變不換位置。
-    // seq 是「最近變動」，狀態一改就會變，所以不用它；第一次看到的順序記在 localStorage，重開也一樣。
-    if (!this.firstSeen) { try { this.firstSeen = JSON.parse(localStorage.getItem("firstSeen") ?? "{}") || {}; } catch { this.firstSeen = {}; } }
-    const fs = this.firstSeen;
-    const fresh = every.filter((a) => fs[a.address] == null).sort((x, y) => x.seq - y.seq);
-    if (fresh.length) {
-      let n = Math.max(0, ...Object.values(fs));
-      for (const a of fresh) fs[a.address] = ++n;
-      const live = new Set(every.map((a) => a.address));
-      // 關掉的只在記太多時才清（剛啟動時遠端機器還沒連上，馬上清會讓它們重連後跑到最上面）
-      const keys = Object.keys(fs); if (keys.length > 300) for (const k of keys) if (!live.has(k)) delete fs[k];
-      try { localStorage.setItem("firstSeen", JSON.stringify(fs)); } catch {}
-    }
-    const list = every.filter((a) => !nested.has(a.address)).sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
     setAgentOrder(list.map((a) => a.address));
-    // agent 剛變成功成／求援 → 背景叫 Claude 用它的角色寫一句報信台詞（talk.js）。
-    if (this.talking) {
-      for (const a of every) {
-        const before = this.lastStatus[a.address];
-        // 求援但你正看著它 → Herdr 不會發通知，這裡也不報。
-        if (before && before !== a.status && (a.status === "done" || (a.status === "blocked" && !a.focused)) && map[a.address]) {
-          const key = map[a.address], status = a.status, snap = { ...a };
-          cx.spawn(async () => { await writeTalk(snap, key, status); });
-        }
-        this.lastStatus[a.address] = a.status;
-      }
-      // 沒有 pane 的 sub-agent 卡住了：由它自己的角色求援（「前往」會跳到那個 sub-agent）。
-      for (const a of list) {
-        for (const { t: k } of trees.get(a.address)) {
-          if (this.listed.has(k.address)) continue;
-          const st = kidStatus(k, this.listed), before = this.lastStatus[k.address];
-          if (before && before !== st && st === "blocked" && map[k.address]) {
-            const key = map[k.address], snap = { address: k.address, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
-            cx.spawn(async () => { await writeTalk(snap, key, "blocked"); });
-          }
-          this.lastStatus[k.address] = st;
-        }
-      }
-    }
-
     return v_flex()
       .size_full()
       .min_h(0)

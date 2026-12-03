@@ -5,7 +5,7 @@
 // 為什麼不直接在通知裡跑：從 Herdr 叫 claude 約 6 秒，通知只停約 5 秒，會跟著通知一起被取消。
 // 錯誤或逾時就發固定句。每次結果記在 data/huoxia/talk-last.json。
 
-import { exec, hc, home, appHome, notify, openOverlay, closeOverlay, shared } from "herdr";
+import { exec, hc, home, appHome, notify, openOverlay, closeOverlay, shared, setShared } from "herdr";
 import * as fs from "fs/promises";
 import { CHARS, sayHeight } from "./chars.js";
 import { PERSONA, callOf, myName } from "./persona.js";
@@ -39,12 +39,41 @@ function fallback(key, status, where) {
   return status === "done" ? `${to}「${w}」做完了，來看看吧。` : `${to}我卡在「${w}」了，等你回話！`;
 }
 
-// Herdr 的 PATH 不一定有 ~/.local/bin（Claude Code 的安裝位置），先試完整路徑。
-async function claude(args, opts) {
-  for (const bin of [`${home()}/.local/bin/claude.exe`, `${home()}/.local/bin/claude`, "claude"]) {
-    try { return await exec(bin, args, opts); } catch (e) { if (!/not found/i.test(String(e))) throw e; }
+// 寫台詞的程式（codex／claude）在哪：先用報信設定填的路徑，再照 PATH 找，PATH 找不到才試常見的安裝位置。
+// Herdr 的 PATH 是它啟動那一刻的：之後才裝的程式（例如 Codex 裝在 %LOCALAPPDATA%\Programs\OpenAI\Codex\bin）
+// 要重開 Herdr 才看得到，常見位置就是補這個空檔。
+// 找到的記在 shared("huoxia.talkBin")，報信設定會顯示目前用哪個。
+const unquote = (p) => (p ?? "").trim().replace(/^["']|["']$/g, "");
+function candidates(kind) {
+  const h = home().replace(/\\/g, "/");
+  const set = talkSettings();
+  const custom = unquote(kind === "codex" ? set.codexPath : set.claudePath);
+  const auto = kind === "codex"
+    ? [`${h}/AppData/Local/Programs/OpenAI/Codex/bin/codex.exe`, `${h}/.local/bin/codex`, "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+    : [`${h}/.local/bin/claude.exe`, `${h}/.local/bin/claude`, "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
+  return [...new Set([custom, kind, ...auto].filter(Boolean))];
+}
+const MISSING = /not found|no such file|cannot find|os error 2|找不到/i;
+async function runBin(kind, args, opts) {
+  for (const bin of candidates(kind)) {
+    let r;
+    try { r = await exec(bin, args, opts); } catch (e) { if (MISSING.test(String(e))) continue; throw e; }
+    const found = shared("huoxia.talkBin") ?? {};
+    if (found[kind] !== bin) setShared("huoxia.talkBin", { ...found, [kind]: bin });
+    return r;
   }
-  throw new Error("找不到 claude");
+  const found = shared("huoxia.talkBin") ?? {};
+  if (found[kind] !== null) setShared("huoxia.talkBin", { ...found, [kind]: null });
+  throw Object.assign(new Error(`找不到 ${kind}`), { missing: kind });
+}
+
+// 找不到程式：直接在畫面中央彈出報信設定（最上面紅字說找不到，路徑欄就在下面），同一個程式十分鐘內只彈一次。
+const warned = {};
+function warnMissing(kind) {
+  const now = Date.now();
+  if (now - (warned[kind] ?? 0) < 600000) return;
+  warned[kind] = now;
+  openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 770, props: { talkSettings: true, missing: kind } });
 }
 
 function tidy(out, key) {
@@ -91,13 +120,13 @@ export async function writeTalk(agent, key, status) {
     const ask = `工作名稱：${where || "（無）"}\n結果：${status === "done" ? "做完了" : `卡住了，需要${myName()}回話`}\n終端機最後內容：\n----\n${tail}\n----\n現在，只說出你要對${myName()}說的那一句話：`;
     const opts = { cwd: appHome(), timeout: 20000 };
     const out = set.model === "sonnet"
-      ? await claude(["-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask], opts)
-      : await exec("codex", ["exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
+      ? await runBin("claude", ["-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask], opts)
+      : await runBin("codex", ["exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "apps", "--disable", "plugins", "-c", "web_search=\"disabled\"",
         "-c", "model_reasoning_effort=\"low\"", "-c", "project_doc_max_bytes=0", "--model", set.model, `${system(key)}\n\n${ask}`], opts);
     line = out.code === 0 ? tidy(out.stdout, key) : null;
     info = { code: out.code, raw: (out.stdout ?? "").slice(0, 200), stderr: (out.stderr ?? "").slice(0, 300) };
-  } catch (e) { info = { error: String(e) }; }
+  } catch (e) { info = { error: String(e) }; if (e?.missing) warnMissing(e.missing); }
   const ai = Boolean(line);
   say(terminal, key, status, line ?? fallback(key, status, where));
   try {
