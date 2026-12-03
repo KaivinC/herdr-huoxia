@@ -65,8 +65,8 @@ export function gauge(kind, pct, text, opts = {}) {
 
 // 兩條一組：HP 條一整行；下一行左邊氣力條、右邊只放額度重置倒數（例：2.4h）。其他數字都不顯示（使用者要的）。
 export function gaugePair(hp, reset, qi, opts = {}) {
-  const hpH = opts.hpH ?? 9, qiH = opts.qiH ?? 4, size = opts.size ?? 10.5;
-  return v_flex().w_full().min_w(0).overflow_hidden().gap(3)
+  const hpH = opts.hpH ?? 9, qiH = opts.qiH ?? 4, size = opts.size ?? 10.5, gap = opts.gap ?? 3;
+  return v_flex().w_full().min_w(0).overflow_hidden().gap(gap)
     .child(hpBar(hp, hpH))
     .child(h_flex().w_full().items_center().gap(8)
       .child(div().flex_1().min_w(0).child(qiBar(qi, qiH)))

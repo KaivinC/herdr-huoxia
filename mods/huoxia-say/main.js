@@ -1,5 +1,5 @@
 // 活俠傳報信對話框：照遊戲的劇情對話畫面，橫在工作區最下方。
-// 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none", key: "huoxia-say" }) 打開，
+// 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none" }) 打開（新的一則會先關掉舊的），
 // props = { terminal, key, status, text }。window 型浮層不搶鍵盤、不會像 toast 那樣 5 秒被收掉；
 // 這裡自己計時 12 秒關。位置／寬度來自 shared("huoxia.geom")（huoxia-status 量到的工作區）。
 // 版面：上面透明，只有立繪的頭肩冒出來；下面一條深色對話帶，稱號＋楷書名字、米白大字台詞、句尾「下一句」記號（菱形疊 V 字，會動）、

@@ -4,7 +4,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
+import { agents, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
 import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf } from "./hud.js";
@@ -14,7 +14,6 @@ import { talkSettingsView, initTalkInputs } from "./talkset.js";
 import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
-const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const ROTATION = [...GIRLS, ...BOYS];
 
 // 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
@@ -42,6 +41,17 @@ function avatar(key, status, box, t, dim) {
 function bar(t, pct, color, height) {
   const p = Math.max(0, Math.min(100, pct ?? 0));
   return div().flex_1().h(height).bg(t.border + "aa").child(div().h_full().w(`${p}%`).bg(color));
+}
+
+// 卡片上的小字路徑：家目錄縮成 ~，太長只留最後兩層（…/repo/src）。遠端的 /root、/home/<人> 也縮成 ~。
+function shortPath(p) {
+  if (!p) return "";
+  const h = home().replace(/\\/g, "/").replace(/\/$/, "");
+  let s = p.replace(/\\/g, "/");
+  if (h && (s === h || s.startsWith(h + "/"))) s = "~" + s.slice(h.length);
+  else s = s.replace(/^(\/root|\/home\/[^/]+)(?=\/|$)/, "~");
+  const seg = s.split("/").filter(Boolean);
+  return seg.length > 3 ? "…/" + seg.slice(-2).join("/") : s;
 }
 
 export default class HuoxiaAgents extends View {
@@ -145,16 +155,31 @@ export default class HuoxiaAgents extends View {
   }
 
   // 沒選過角色的 agent 依序輪流分配；選過的記住。
+  // 每個 agent 一個角色（shared("huoxia.chars")：位址 → 角色）。
+  // - 關掉的 agent 從紀錄移除，角色讓出來；只在那台機器連上（layout ready）時才清，剛啟動還沒連上的遠端不會被清掉。
+  // - 終端機編號會重複使用：另記位址當時的 pane（shared("huoxia.charPane")），pane 不同就是新的 agent，重新分配。
+  // - 新 agent 依序挑目前沒人在用的角色（女角再男角）；十五位都在用時，挑用的人最少的那位。
   assign(list) {
     const map = { ...(shared("huoxia.chars") ?? {}) };
-    let changed = false;
-    for (const a of list) {
-      if (map[a.address] && CHARS[map[a.address]]) continue;
-      const used = new Set(Object.values(map));
-      map[a.address] = ROTATION.find((k) => !used.has(k)) ?? ROTATION[Object.keys(map).length % ROTATION.length];
-      changed = true;
+    const paneOf = { ...(shared("huoxia.charPane") ?? {}) };
+    const before = JSON.stringify([map, paneOf]);
+    const live = new Map(list.map((a) => [a.address, a]));
+    const ready = new Set(machines().filter((m) => m.layout === "ready").map((m) => m.name ?? ""));
+    for (const addr of Object.keys(map)) {
+      const a = live.get(addr);
+      const gone = !a && ready.has(machineOf(addr) ?? "");
+      const reused = a && paneOf[addr] && paneOf[addr] !== a.pane;
+      if (gone || reused || !CHARS[map[addr]]) { delete map[addr]; delete paneOf[addr]; }
     }
-    if (changed) setShared("huoxia.chars", map);
+    for (const a of list) {
+      if (!map[a.address]) {
+        const count = {};
+        for (const k of Object.values(map)) count[k] = (count[k] ?? 0) + 1;
+        map[a.address] = ROTATION.find((k) => !count[k]) ?? [...ROTATION].sort((x, y) => (count[x] ?? 0) - (count[y] ?? 0))[0];
+      }
+      paneOf[a.address] = a.pane;
+    }
+    if (JSON.stringify([map, paneOf]) !== before) { setShared("huoxia.chars", map); setShared("huoxia.charPane", paneOf); }
     return map;
   }
 
@@ -225,6 +250,7 @@ export default class HuoxiaAgents extends View {
   card(t, a, key) {
     const u = this.usage[a.address];
     const session = clean(a.title) || a.tab_name || a.space_name || a.address;
+    const cwd = shortPath(panes().find((p) => p.pane === a.pane || p.terminal === a.address)?.cwd);
     const idle = a.status === "idle" && !a.focused;
     const color = t[a.status] ?? t.dim;
     const ctxSize = u?.context?.size ?? null;
@@ -270,10 +296,12 @@ export default class HuoxiaAgents extends View {
             h_flex()
               .gap(6)
               .items_center()
-              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_bold().text_color(idle ? t.muted : t.foreground).child(session))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).line_height("16px").font_bold().text_color(idle ? t.muted : t.foreground).child(session))
               .child(div().flex_none().text_size(11).text_color(color).child(WORD[a.status] ?? a.status)),
           )
-          .child(gaugePair(hp, resetLabel, qi, { hpH: 7, qiH: 3, size: 9.5 })),
+          // 目前路徑：肉眼看離名稱約 4px、離血條約 10px（量字跡，不是字框）
+          .when(Boolean(cwd), (el) => el.child(div().mt(-1).mb(9.5).truncate().text_size(11.5).line_height("14px").text_color(t.dim).child(cwd)))
+          .child(gaugePair(hp, resetLabel, qi, { hpH: 7, qiH: 3, size: 9.5, gap: 0 })),
       );
   }
 
@@ -282,7 +310,21 @@ export default class HuoxiaAgents extends View {
     const t = theme();
     if (props()?.picker) return this.picker(t);
     if (props()?.talkSettings) return talkSettingsView();
-    let list = [...agents()].sort((x, y) => (RANK[y.status] ?? 0) - (RANK[x.status] ?? 0) || y.seq - x.seq);
+    // 排序：釘選的在最上面，其餘照第一次出現的先後（新的在上），狀態改變不換位置。
+    // seq 是「最近變動」，狀態一改就會變，所以不用它；第一次看到的順序記在 localStorage，重開也一樣。
+    const all = agents();
+    if (!this.firstSeen) { try { this.firstSeen = JSON.parse(localStorage.getItem("firstSeen") ?? "{}") || {}; } catch { this.firstSeen = {}; } }
+    const fs = this.firstSeen;
+    const fresh = all.filter((a) => fs[a.address] == null).sort((x, y) => x.seq - y.seq);
+    if (fresh.length) {
+      let n = Math.max(0, ...Object.values(fs));
+      for (const a of fresh) fs[a.address] = ++n;
+      const live = new Set(all.map((a) => a.address));
+      // 關掉的只在記太多時才清（剛啟動時遠端機器還沒連上，馬上清會讓它們重連後跑到最上面）
+      const keys = Object.keys(fs); if (keys.length > 300) for (const k of keys) if (!live.has(k)) delete fs[k];
+      try { localStorage.setItem("firstSeen", JSON.stringify(fs)); } catch {}
+    }
+    let list = [...all].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
     setAgentOrder(list.map((a) => a.address));
     const map = this.assign(list);
     // agent 剛變成功成／求援 → 背景叫 Claude 用它的角色寫一句報信台詞（talk.js）。

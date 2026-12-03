@@ -6,7 +6,7 @@
 // 寫不出來（錯誤或超過 15 秒）就發固定句，保證不漏報。每次結果記在 data/huoxia/talk-last.json。
 // 「活俠傳：報信設定」（talkset.js）可以關掉報信、改用固定句（不呼叫 Claude）或換模型。
 
-import { exec, hc, home, appHome, notify, openOverlay, shared } from "herdr";
+import { exec, hc, home, appHome, notify, openOverlay, closeOverlay, shared } from "herdr";
 import * as fs from "fs/promises";
 import { CHARS, sayHeight } from "./chars.js";
 import { PERSONA, callOf, myName } from "./persona.js";
@@ -64,14 +64,17 @@ function tidy(out, key) {
 // 遊戲對話框（huoxia-say）：window 型浮層、無邊框，貼在工作區最下方（狀態列上面）。
 // 位置來自 huoxia-status 量到的 shared("huoxia.geom")；還沒量到就用整個視窗寬、置中。
 // 浮層高度隨角色而定（chars.js sayHeight：頭髮高的角色多留頭頂空間）。
+let sayOpen = null; // 目前開著的報信視窗 id
 export function say(terminal, key, status, text, ms) {
   const g = shared("huoxia.geom");
   const h = sayHeight(key);
-  const spec = { mod: "huoxia-say", kind: "window", frame: "none", key: "huoxia-say", height: h,
+  const spec = { mod: "huoxia-say", kind: "window", frame: "none", height: h,
     props: { terminal, key, status, text, ms } };
   if (g?.w && g.z) Object.assign(spec, { width: g.w, at: { x: g.x, y: Math.max(0, Math.round(g.y - h * g.z)) } });
   else spec.width = 0.8;
-  try { openOverlay(spec); }
+  // 不用 key：同 key 再開會「在原位取代」，沿用上一個的左上角；角色高度不同時下一個就被往下擠。改成先關舊的再照算好的位置開。
+  if (sayOpen) try { closeOverlay(sayOpen); } catch {}
+  try { sayOpen = openOverlay(spec); }
   catch { notify({ title: `huoxia-talk ${status} ${terminal}`, body: text, level: status === "blocked" ? "warning" : "success",
     timeout: 9000, action: { name: "agent.focus", args: { terminal } } }); }
 }
