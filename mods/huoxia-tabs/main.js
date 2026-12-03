@@ -119,7 +119,7 @@ export default class HuoxiaTabs extends View {
       const statusColor = blocked ? "#ff7a66" : on ? "#e8a05a" : c.status === "working" ? "#e8a05a" : c.status === "done" ? "#9cc49a" : "#8d8a80";
       return v_flex().id(`tab-${c.id}`).relative().h(50).min_w(170).max_w(290).pl(46).pr(on ? 44 : 32).gap(1).justify_center().flex_none()
         .on_size_change((size, cx) => {
-          const tw = Math.round(size.width), changed = this.tabW[c.id] !== tw;
+          const tw = Math.round(size.width / (settings().zoom || 1)), changed = this.tabW[c.id] !== tw; // 量到的是放大後的像素，換回版面單位
           this.tabW[c.id] = tw;
           if (i <= active) this.scroll.scroll_to_item(active);
           if (changed || i <= active) cx.notify();
