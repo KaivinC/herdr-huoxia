@@ -1,14 +1,14 @@
 // 活俠傳風格的 Agent 列表：角色頭像、session 名稱、時限（額度）與氣力（session token）兩條。
 // 點卡片 → 跳到那個 pane；點頭像 → 選角色（女角／男角），選好記在 shared("huoxia.chars")。
 // sub-agent（agent 用 hc run 開出來的終端機）列在它的 parent 卡片底下：點一下，有 pane 的跳過去，沒有的開 peek。
-// 用量資料來自 data/huoxia/usage/<terminal>.json（Claude Code statusline 寫入，見 statusline.ps1）。
+// Claude Code 讀 statusline 用量檔，Codex 讀對應終端的狀態列。
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
 import { CHARS, GIRLS, BOYS, exprOf, faceFile } from "./chars.js";
 import { PaneHead } from "./pane.js";
-import { gaugePair, hpOf } from "./hud.js";
+import { gaugePair, hpOf, qiOf } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
 import { readUsageMany } from "./usage.js";
 import { talkSettingsView, initTalkInputs } from "./talkset.js";
@@ -48,7 +48,6 @@ function tree(all, addr, lead = [], seen = new Set()) {
 
 // 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
-const fmtK = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 
 // 選中框的光暈（像霓虹燈管）：[離框線的距離（負＝往外）, 顏色]
 const GLOW = [[-1, "#f0a0a0b3"], [-2, "#e8909070"], [-3, "#e0868645"], [-4, "#d87c7c26"], [-5, "#d07a7a12"], [0, "#f0a0a099"], [1, "#e8909055"], [2, "#e0868628"], [3, "#d87c7c10"]];
@@ -128,7 +127,7 @@ export default class HuoxiaAgents extends View {
   refresh(cx) {
     cx.spawn(async (cx) => {
       // 本機和遠端都讀（遠端每台機器一次 exec，見 usage.js）
-      this.usage = await readUsageMany(agents().map((a) => a.address));
+      this.usage = await readUsageMany(agents());
       // 有 Claude agent 卻沒有用量的機器：檢查它的 statusline 有沒有接上（每台每分鐘最多一次）。
       const now = Date.now();
       for (const m of this.noData()) {
@@ -284,11 +283,8 @@ export default class HuoxiaAgents extends View {
     const cwd = shortPath(panes().find((p) => p.pane === a.pane || p.terminal === a.address)?.cwd);
     const idle = a.status === "idle" && !a.focused;
     const color = t[a.status] ?? t.dim;
-    const ctxSize = u?.context?.size ?? null;
-    const ctxUsed = u?.context?.used ?? null;
-    const qi = ctxSize ? ((ctxSize - ctxUsed) / ctxSize) * 100 : null;
-    const { hp, label: resetLabel } = hpOf(u); // 5 小時額度，沒有就用每週額度
-    const qiLabel = qi != null ? `${fmtK(ctxSize - ctxUsed)}/${fmtK(ctxSize)}` : "—";
+    const { pct: qi } = qiOf(u);
+    const { hp, label: hpLabel } = hpOf(u);
 
     return h_flex()
       .id(`card-${a.address}`)
@@ -332,7 +328,7 @@ export default class HuoxiaAgents extends View {
           )
           // 目前路徑：肉眼看離名稱約 4px、離血條約 10px（量字跡，不是字框）
           .when(Boolean(cwd), (el) => el.child(div().mt(-1).mb(9.5).truncate().text_size(11.5).line_height("14px").text_color(t.dim).child(cwd)))
-          .child(gaugePair(hp, resetLabel, qi, { hpH: 7, qiH: 3, size: 9.5, gap: 0 })),
+          .child(gaugePair(hp, hpLabel, qi, { hpH: 7, qiH: 3, size: 9.5, gap: 0 })),
       );
   }
 

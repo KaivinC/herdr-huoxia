@@ -94,7 +94,10 @@ export default class HuoxiaTabs extends View {
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
     const stop = (_e, cx) => cx.stop_propagation();
-    const button = (id, label, action) => div().id(id).size(28).flex_none().flex().items_center().justify_center().text_size(17).text_color("#ece6d6").hover(s => s.bg("#ffffff1f").text_color("#ffffff"))
+    const night = /night/i.test(layout()?.background?.image ?? "");
+    const ink = night ? "#f4eee1" : "#302e2c";
+    const selectedInk = night ? "#ffbb9c" : "#8b3527";
+    const button = (id, label, action) => div().id(id).size(28).flex_none().flex().items_center().justify_center().text_size(17).text_color(ink).hover(s => s.text_color(selectedInk))
       .on_mouse_down("left", stop).on_click(action).child(label);
 
     // 設計稿的分頁卡：高 50、最小寬 150；左上角貼一個 22px 編號方塊；名稱 16px，底下一行「角色 狀態」。
@@ -155,29 +158,43 @@ export default class HuoxiaTabs extends View {
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
-    // 設計稿：卷宗／變更是一組直式按鈕（銀色立體圖示在上、宋體字在下，照遊戲的「狀態／系統」），放在深色半透明框裡，對齊上方。
+    const hoverIcon = id => ({ local_position: p, bounds }, cx) => {
+      const inside = p && p.x >= 0 && p.y >= 0 && p.x < bounds.width && p.y < bounds.height;
+      const next = inside ? id : this.hoveredControl === id ? null : this.hoveredControl;
+      if (this.hoveredControl !== next) { this.hoveredControl = next; cx.notify(); }
+    };
+    const toolbarIcon = (id, asset, ext, size) => div().relative().size(size).flex_none()
+      .when(this.hoveredControl === id, el => el.child(image("mods/huoxia-tabs/hover-glow.svg")
+        .absolute().top(-5).left(-5).size(size + 10)))
+      .child(image(`mods/huoxia-tabs/${asset}${this.hoveredControl === id ? "-hover" : ""}.${ext}`).relative().size(size));
+    // 功能列直接疊在場景上；朱色字與短底線標示開啟的面板。
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return v_flex().id(`panel-${id}`).w(50).py(2).gap(1).flex_none().items_center()
-        .font_family("Noto Serif TC").font_weight(600).text_size(12.5).text_color(on ? "#f3a25a" : "#ece6d6")
-        .when(on, el => el.border_b(2).border_color("#e0782a"))
-        .hover(s => s.bg("#ffffff14")).on_mouse_down("left", stop)
+      return v_flex().id(`panel-${id}`).w(54).flex_none().items_center().cursor_pointer()
+        .font_family("LXGW WenKai TC").font_weight(600).text_size(15).line_height("18px").text_color(on ? selectedInk : ink)
+        .hover(s => s.text_color(selectedInk)).on_window_mouse_move(hoverIcon(id)).on_mouse_down("left", stop)
         .on_click(() => {
           if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(image(icon).size(24).opacity(on ? 1 : 0.88)).child(label);
+        }).child(toolbarIcon(id, icon, "png", 40))
+        .child(div().border_b(1).border_color(on ? selectedInk : "#00000000").child(label));
     };
-    const panels = h_flex().flex_none().self_start().mt(6).gap(4).px(8).py(4).bg("#141619b8")
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "卷宗", "mods/huoxia-tabs/hx-scroll.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "變更", "mods/huoxia-tabs/hx-brush.svg")));
+    const panels = h_flex().flex_none().self_start().mt(10).gap(2).px(4)
+      .when(enabled.includes("files"), el => el.child(panelButton("files", "卷宗", "hx-scroll")))
+      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "變更", "hx-brush")));
     return h_flex().size_full().min_w(0).px(12).pl(lightsPadding + 6).gap(10).items_end().pb(5)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_end().gap(22).pt(4).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
-      .child(div().self_center().bg("#141619b8").child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
-      .child(panels)      .when(w?.buttons, el => el.child(h_flex().self_start().mt(6).bg("#141619b8").child(button("minimize", w.platform === "windows" ? svg("mods/huoxia-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
+      .child(div().id("tab-new").size(44).self_center().relative().top(8).flex_none().flex().items_center().justify_center()
+        .cursor_pointer().tooltip("新增分頁").on_window_mouse_move(hoverIcon("tab-new"))
+        .on_mouse_down("left", stop)
+        .on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
+        .child(toolbarIcon("tab-new", "tab-add", "svg", 35)))
+      .child(panels)
+      .when(w?.buttons, el => el.child(h_flex().self_start().mt(6).child(button("minimize", w.platform === "windows" ? svg("mods/huoxia-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/huoxia-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/huoxia-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close")))));
   }

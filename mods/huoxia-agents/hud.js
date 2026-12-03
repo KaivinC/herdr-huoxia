@@ -101,6 +101,18 @@ export function hpOf(u) {
   return { hp: 100 - lim.used_percentage, left, label: fmtLeft(left), weekly: lim !== l.five_hour };
 }
 
+export function qiOf(u) {
+  if (u?.codex) {
+    const pct = u.codex.context ?? null;
+    return { pct, text: pct == null ? "—" : `${pct}%` };
+  }
+  const { size, used } = u?.context ?? {};
+  if (!(size > 0) || used == null) return { pct: null, text: "—" };
+  const left = Math.max(0, size - used);
+  const fmt = (n) => n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
+  return { pct: left / size * 100, text: `${fmt(left)}/${fmt(size)}` };
+}
+
 // 名牌下那條細白導引線：從左邊名牌底下出發，斜斜往下，再延伸到最右邊。
 export function guideLine(color = "#d8d4cc") {
   const path = PathBuilder.stroke(1).move_to("0%", "18%").line_to("2.5%", "96%").line_to("100%", "96%").build();

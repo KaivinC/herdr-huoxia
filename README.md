@@ -37,10 +37,16 @@ git clone https://github.com/KaivinC/herdr-huoxia && cd herdr-huoxia && sh insta
 | 換角色各狀態的表情 | `Ctrl+Shift+P` →「活俠傳：換表情」 |
 | 換背景 | 點側欄左上的日期，或 `Ctrl+Shift+P` →「活俠傳：換背景」 |
 | 看報信長什麼樣 | `Ctrl+Shift+P` →「活俠傳：預覽報信」 |
-| 報信要不要用 Claude 寫、用哪個模型、關掉 | `Ctrl+Shift+P` →「活俠傳：報信設定」 |
+| 選報信模型、改用固定句或關掉報信 | `Ctrl+Shift+P` →「活俠傳：報信設定」 |
 | 跳到報信的 Agent | 點對話框，或按「前往」 |
 
-Agent 卡片上的兩條：**時限**＝Claude 5 小時額度剩多少（旁邊是重置倒數），**氣力**＝這個 session 的 context 還剩多少。
+Agent 卡片和窗格名牌上的 **時限（HP）** 顯示剩餘額度，優先顯示 5 小時額度，其次為週額度。**氣力（MP）** 顯示目前工作階段的剩餘上下文。
+
+## 設定（Codex CLI）
+
+在執行 Codex 的終端輸入 `/statusline`，選取 **Context remaining**、**5-hour limit** 和 **Weekly limit**。窄窗格建議把它們排在最前面。Herdr 約每 8 秒讀取該終端的狀態列，MP 顯示剩餘上下文百分比。
+
+HP 的重置時間來自該機器預設登入的 Codex 帳號。角色卡和窗格名牌沿用 Claude 的倒數格式：剩餘 48 小時以上以天顯示，其餘以小時顯示。若無法取得重置時間，角色卡顯示「—」。Windows 本機使用 PowerShell，macOS、Linux 和遠端機器需要 Python 3。
 
 ## 設定（Claude Code）
 
@@ -74,11 +80,9 @@ Linux／macOS（含遠端機器）：把 `mods/huoxia-agents/statusline.sh` 放�
 原本的 statusline 要繼續顯示：把它的指令寫進 `~/.config/herdr-app/data/huoxia/statusline-next.txt`。
 </details>
 
-**報信台詞（會呼叫本機 Claude Code）**：Agent 功成或求援時，預設會在**這台電腦**上執行 `claude -p --model haiku`。它會把該 Agent 終端機最後 60 行（遠端 Agent 也一樣）交給 Claude，用角色的個性寫一句台詞。
+## 報信設定
 
-- 每則報信都會用到你 Claude 帳號的一點額度，約 5 秒才跳出來。
-- 找不到 `claude`（`~/.local/bin/claude`）或寫不出來時，改用固定句。
-- 不想送出終端機內容或花額度：`Ctrl+Shift+P` →「活俠傳：報信設定」，可以改成**固定句**（不呼叫 Claude）、換模型（Haiku／Sonnet），或整個關掉報信。
+報信預設由 **Codex Luna（`gpt-6-luna`）** 寫，舊版選用 Haiku 的設定也會改用 Luna。可在「活俠傳：報信設定」切換 **Claude Sonnet**。兩者都透過本機已登入的 CLI，把該 Agent 終端最後 60 行的末段交給選定模型，每則會使用該帳號的額度。找不到 CLI、逾時或無法產生台詞時，會用固定句報信。選擇「固定句」可直接顯示台詞，不送出終端內容。
 
 **稱呼**：角色預設照遊戲裡的叫法稱呼你（葉雲裳叫「趙哥哥」、虞小梅叫「阿活」、郁竹叫「趙郎」、龍湘叫「弟」⋯）。在「活俠傳：報信設定」填**你的名字**，各角色會照自己的叫法換上你的姓名（例如王小明 → 王哥哥、阿明、王郎）。填**統一稱呼**的話，所有角色都改這樣叫你。唐錚的「廢物」是口頭禪，不會改。
 

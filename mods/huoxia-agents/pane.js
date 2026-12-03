@@ -8,8 +8,8 @@ import { div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, shared, readTextFile, appHome, checking } from "herdr";
 import { CHARS, exprOf, faceFile } from "./chars.js";
-import { readUsage } from "./usage.js";
-import { gaugeRows, guideLine, hpOf, CREAM, NAME_BG } from "./hud.js";
+import { isCodex, readUsage } from "./usage.js";
+import { gaugeRows, guideLine, hpOf, qiOf, CREAM, NAME_BG } from "./hud.js";
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const SUB = "#a9a597";
@@ -31,7 +31,6 @@ function paneFrame(node) {
 }
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
-const fmtK = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 
 function folder(cwd) {
   if (!cwd) return "";
@@ -63,7 +62,7 @@ export class PaneHead {
     const addr = p?.terminal ?? props()?.terminal;
     if (!p?.program?.agent || !addr) return;
     cx.spawn(async (cx) => {
-      try { this.usage = await readUsage(addr); } catch { this.usage = null; }
+      try { this.usage = await readUsage(addr, p); } catch { this.usage = null; }
       cx.notify();
     });
   }
@@ -105,14 +104,13 @@ export class PaneHead {
       .when(st === "working", (el) => el.child(svg("mods/huoxia-agents/kunai.svg").size(16).flex_none().text_color(t.working).spin(1100)));
 
     const u = this.usage;
-    const size = u?.context?.size, used = u?.context?.used;
-    const qi = size ? ((size - used) / size) * 100 : null;
+    const { pct: qi, text: qiText } = qiOf(u);
     const { hp, label } = hpOf(u); // 5 小時額度，沒有就用每週額度
     const hpText = hp != null ? `${Math.round(hp)}/100` + (label ? ` · ${label}` : "") : "—/100";
-    const qiText = qi != null ? `${fmtK(size - used)}/${fmtK(size)}` : "—";
 
     // 血條區：導引線墊底，上面 HP（粗、橘紅）＋數字，下面氣力（細、銀）＋數字。
     const bars = div().relative().flex_1().min_w(0).h_full().overflow_hidden()  // 其餘約 70%
+      .when(isCodex(p) && (hp == null || qi == null), (el) => el.tooltip("Codex：在 /statusline 選取 Context remaining、5-hour limit 和 Weekly limit"))
       .child(guideLine())
       // 左端離導引線斜線的底部（guideLine 的 2.5%）再往右一點，右端往左留 48px
       .child(div().absolute().left("3%").right(48).top(7).child(gaugeRows(hp, hpText, qi, qiText, { hpH: 10, qiH: 4, size: 11 })));

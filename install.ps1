@@ -75,4 +75,4 @@ if (Get-Command herdr-app -ErrorAction SilentlyContinue) {
   try { herdr-app do layout.switch --name huoxia 2>&1 | Out-Null; $ok = ($LASTEXITCODE -eq 0) } catch {}
   if ($ok) { Write-Host '已切到 huoxia 版面。' } else { Write-Host '打開 Herdr 後按 Ctrl+Shift+L 切到 huoxia 版面。' }
 } else { Write-Host '在 Herdr 按 Ctrl+Shift+L 切到 huoxia 版面。' }
-Write-Host '時限／氣力條是空的話：按 Agent 列表上方的「一鍵設定」，再重開 Claude session。'
+Write-Host '時限／氣力：Codex 在 /statusline 勾選 Context remaining、5-hour limit 和 Weekly limit；Claude Code 可按 Agent 列表的「一鍵設定」。'

@@ -57,4 +57,4 @@ if [ $fresh = 1 ]; then echo "安裝完成。"; else echo "更新完成，設定
 [ "$fonts_before" != "$(ls "$dst/fonts" | sort)" ] && echo "有新字型：請把 Herdr 整個關掉再打開（終端機和 agent 不會中斷）。"
 if command -v herdr-app >/dev/null 2>&1 && herdr-app do layout.switch --name huoxia >/dev/null 2>&1; then echo "已切到 huoxia 版面。"
 else echo "打開 Herdr 後按 Ctrl+Shift+L 切到 huoxia 版面。"; fi
-echo "時限／氣力條是空的話：按 Agent 列表上方的「一鍵設定」，再重開 Claude session。"
+echo "時限／氣力：Codex 在 /statusline 勾選 Context remaining、5-hour limit 和 Weekly limit；Claude Code 可按 Agent 列表的「一鍵設定」。"

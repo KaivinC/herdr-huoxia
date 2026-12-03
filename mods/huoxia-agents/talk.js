@@ -1,10 +1,9 @@
-// 報信台詞：某個 agent 變成「功成」或「求援」時，叫 Claude（Haiku、不開工具、不存 session）
+// 報信台詞：某個 agent 變成「功成」或「求援」時，由選定的 Luna 或 Sonnet
 // 讀它終端機最後幾十行，用它角色的口吻（persona.js）寫一句，寫好後自己發一則通知：
 //   notify({ title: "huoxia-talk <status> <terminal>", body: 台詞, action: agent.focus, timeout })
 // huoxia-toast 認得這個 title 就把 body 當台詞；Herdr 自己那則「X finished / needs you」則被它藏起來。
 // 為什麼不直接在通知裡跑：從 Herdr 叫 claude 約 6 秒，通知只停約 5 秒，會跟著通知一起被取消。
-// 寫不出來（錯誤或超過 15 秒）就發固定句，保證不漏報。每次結果記在 data/huoxia/talk-last.json。
-// 「活俠傳：報信設定」（talkset.js）可以關掉報信、改用固定句（不呼叫 Claude）或換模型。
+// 錯誤或逾時就發固定句。每次結果記在 data/huoxia/talk-last.json。
 
 import { exec, hc, home, appHome, notify, openOverlay, closeOverlay, shared } from "herdr";
 import * as fs from "fs/promises";
@@ -90,8 +89,12 @@ export async function writeTalk(agent, key, status) {
     const r = await hc(["read", terminal, "--lines", "60"]);
     const tail = (r.stdout ?? "").slice(-2500);
     const ask = `工作名稱：${where || "（無）"}\n結果：${status === "done" ? "做完了" : `卡住了，需要${myName()}回話`}\n終端機最後內容：\n----\n${tail}\n----\n現在，只說出你要對${myName()}說的那一句話：`;
-    const out = await claude(["-p", "--model", set.model || "haiku", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask],
-      { cwd: `${appHome()}/data/huoxia`, timeout: 15000 });
+    const opts = { cwd: appHome(), timeout: 20000 };
+    const out = set.model === "sonnet"
+      ? await claude(["-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--system-prompt", system(key), ask], opts)
+      : await exec("codex", ["exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
+        "--disable", "shell_tool", "--disable", "apps", "--disable", "plugins", "-c", "web_search=\"disabled\"",
+        "-c", "model_reasoning_effort=\"low\"", "-c", "project_doc_max_bytes=0", "--model", set.model, `${system(key)}\n\n${ask}`], opts);
     line = out.code === 0 ? tidy(out.stdout, key) : null;
     info = { code: out.code, raw: (out.stdout ?? "").slice(0, 200), stderr: (out.stderr ?? "").slice(0, 300) };
   } catch (e) { info = { error: String(e) }; }
@@ -99,6 +102,6 @@ export async function writeTalk(agent, key, status) {
   say(terminal, key, status, line ?? fallback(key, status, where));
   try {
     await fs.writeFile(`${appHome()}/data/huoxia/talk-last.json`,
-      JSON.stringify({ terminal, key, status, ms: Date.now() - started, ai, line, ...info }, null, 2));
+      JSON.stringify({ terminal, key, status, model: set.model, ms: Date.now() - started, ai, line, ...info }, null, 2));
   } catch {}
 }

@@ -1,7 +1,7 @@
 // 報信設定（「活俠傳：報信設定」打開的小視窗）。存在 shared("huoxia.talk")：
 //   { on: true,           // 要不要跳報信對話框
-//     source: "ai",       // "ai"＝叫本機 Claude Code 依角色個性寫一句；"fixed"＝固定句，不呼叫 Claude
-//     model: "haiku",     // source 是 ai 時用哪個模型
+//     source: "ai",       // "ai"＝用選定模型寫台詞；"fixed"＝固定句
+//     model: "gpt-6-luna",
 //     name: "",           // 你的名字（空＝趙活）：角色的叫法照它套，例如 {姓}師兄、阿{名}
 //     call: "" }          // 統一稱呼（空＝各角色自己的叫法）；唐錚的「廢物」不受影響
 // talk.js 讀它決定怎麼寫台詞；main.js 讀 on 決定要不要報。
@@ -12,10 +12,14 @@ import { shared, setShared, closeOverlay, props, theme } from "herdr";
 import { CHARS } from "./chars.js";
 import { callOf } from "./persona.js";
 
-export const TALK_DEFAULT = { on: true, source: "ai", model: "haiku", name: "", call: "" };
-export const talkSettings = () => ({ ...TALK_DEFAULT, ...(shared("huoxia.talk") ?? {}) });
+export const TALK_DEFAULT = { on: true, source: "ai", model: "gpt-6-luna", name: "", call: "" };
+export function talkSettings() {
+  const settings = { ...TALK_DEFAULT, ...(shared("huoxia.talk") ?? {}) };
+  if (settings.model !== "sonnet") settings.model = TALK_DEFAULT.model;
+  return settings;
+}
 
-const MODELS = [["haiku", "Haiku", "快、省額度（建議）"], ["sonnet", "Sonnet", "比較會寫，較慢、較耗額度"]];
+const MODELS = [["gpt-6-luna", "Codex Luna", "使用 Codex 額度"], ["sonnet", "Claude Sonnet", "使用 Claude Code 額度"]];
 
 export function talkSettingsView() {
   const t = theme(), s = talkSettings();
@@ -38,9 +42,9 @@ export function talkSettingsView() {
     .when(s.on, (el) => el
       .child(addressView(label))
       .child(label("台詞怎麼來"))
-      .child(opt("ts-ai", s.source === "ai", "本機 Claude Code 寫",
-        "終端機最後 60 行交給 claude -p，每則用一點額度、約 5 秒", () => set({ source: "ai" })))
-      .child(opt("ts-fixed", s.source === "fixed", "固定句", "不呼叫 Claude、不送出終端機內容，馬上跳出", () => set({ source: "fixed" })))
+      .child(opt("ts-ai", s.source === "ai", "由模型寫台詞",
+        "把終端機末段交給下方模型，每則會使用該帳號的額度", () => set({ source: "ai" })))
+      .child(opt("ts-fixed", s.source === "fixed", "固定句", "直接顯示角色台詞，不傳送終端機內容", () => set({ source: "fixed" })))
       .when(s.source === "ai", (el) => el
         .child(label("模型"))
         .child(h_flex().gap(6).children(MODELS.map(([m, name, sub]) =>
@@ -67,7 +71,7 @@ const SAMPLE = ["girl_1", "girl_2", "girl_3", "girl_4", "girl_8", "brother1", "b
 function addressView(label) {
   const t = theme();
   return v_flex().gap(6)
-    .child(label("怎麼稱呼你（固定句和 Claude 寫的都照這個）"))
+    .child(label("怎麼稱呼你"))
     .child(h_flex().gap(8).items_center()
       .child(div().w(64).flex_none().text_size(12.5).child("你的名字"))
       .child(div().flex_1().child(field("name"))))
