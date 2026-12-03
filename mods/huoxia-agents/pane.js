@@ -38,10 +38,10 @@ function folder(cwd) {
   return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
 }
 
-function avatar(key, status, box) {
+function avatar(key, status, box, outerCorner) {
   const c = CHARS[key];
-  return div().relative().size(box).flex_none().overflow_hidden().bg(c.tile)
-    .child(image(faceFile(key, exprOf(key, status), box)).size_full());
+  return outerCorner(div().relative().size(box).flex_none().overflow_hidden().bg(c.tile))
+    .child(outerCorner(image(faceFile(key, exprOf(key, status), box)).size_full()));
 }
 
 export class PaneHead {
@@ -85,18 +85,23 @@ export class PaneHead {
     const key = agent ? (shared("huoxia.chars") ?? {})[addr] : null;
     const hasChar = Boolean(key && CHARS[key]);
     const name = p.name || (agent && clean(p.title)) || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
-    const bottom = paneFrame(layout())?.header?.position === "bottom";
+    const frame = paneFrame(layout());
+    const bottom = frame?.header?.position === "bottom";
+    const borderWidth = (p.focused ? frame?.focus?.width : undefined) ?? frame?.border?.width ?? 0;
+    const radius = Math.max(0, (frame?.radius ?? 0) - borderWidth);
+    const outerCorner = el => bottom ? el.rounded_bl(radius) : el.rounded_tl(radius);
     const sub = agent ? (WORD[st] ?? st) : folder(p.cwd);
     const subColor = st === "blocked" ? t.blocked : st === "working" ? t.working : SUB;
 
     // 名牌：遊戲裡的黑色名字塊（頭像＋米白大字），狀態字小字跟在後面。
     const plate = h_flex().relative().h_full().flex_none().w("30%").min_w(0).gap(10).pr(14).items_center()
       // 黑底從左邊實色漸漸淡出到右緣，不要一整塊黑
-      .child(div().absolute().inset_0().child(window.paint_path(
+      .when(!hasChar, el => el.child(outerCorner(div().absolute().left(0).top(0).bottom(0).w(radius).bg("#0b0b09f2"))))
+      .child(div().absolute().left(hasChar ? H - 1 : radius).top(0).right(0).bottom(0).child(window.paint_path(
         PathBuilder.fill().add_polygon([["0%", "0%"], ["100%", "0%"], ["100%", "100%"], ["0%", "100%"]], true).build(),
         Background.linear_gradient(90, Background.stop("#0b0b09f2", 0.45), Background.stop("#0b0b0900", 1))).size_full()))
       .border_b(1).border_color("#d8d4cc")
-      .when(hasChar, (el) => el.child(avatar(key, st, H - 1)))
+      .when(hasChar, (el) => el.child(avatar(key, st, H - 1, outerCorner)))
       .when(!hasChar, (el) => el.pl(12).when(Boolean(p.program?.icon), (el) =>
         el.child(p.program.tint ? svg(p.program.icon).size(18).text_color(SUB) : image(p.program.icon).size(18))))
       .child(div().min_w(0).truncate().text_size(18).font_weight(700).text_color(CREAM).child(name))
@@ -120,7 +125,6 @@ export class PaneHead {
       .pr(12)
       .gap(0)
       .items_center()
-      .bg("#15171bb8")
       .when(bottom, (el) => el.border_t(1))
       .when(!bottom, (el) => el.border_b(1))
       .border_color(st === "blocked" ? t.blocked : t.border)

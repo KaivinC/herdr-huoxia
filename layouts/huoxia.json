@@ -8,14 +8,14 @@
   "toast": "huoxia-toast",
   "background": { "image": "backgrounds/tangmen-day.webp", "fit": "cover" },
   "terminal_padding": [14, 12],
-  "terminal_opacity": 0.5,
+  "terminal_opacity": 0,
   "divider": { "width": 1, "color": "border" },
   "children": [
     {
       "id": "sidebar",
       "type": "column",
       "size": { "px": 268 },
-      "min": 44,
+      "min": 84,
       "max": 480,
       "background": "chrome",
       "resizable": false,
@@ -55,12 +55,12 @@
                 "tab": "active",
                 "pane": {
                   "gap": 12,
-                  "radius": 2,
-                  "background": "#0e111700",
+                  "radius": 8,
+                  "background": "#141820bf",
                   "lone": true,
-                  "veil": 0.2,
+                  "veil": 0.4,
                   "border": { "width": 1, "color": "border" },
-                  "focus": { "width": 2, "color": "accent" },
+                  "focus": { "width": 0, "color": "#00000000" },
                   "header": {
                     "content": { "mod": "huoxia-agents" },
                     "height": 48,
