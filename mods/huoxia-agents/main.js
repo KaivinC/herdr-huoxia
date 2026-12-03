@@ -6,7 +6,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
-import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
+import { CHARS, GIRLS, BOYS, sprite, spriteFile, crop } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf } from "./hud.js";
 import { writeTalk, say } from "./talk.js";
@@ -16,7 +16,14 @@ import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.j
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const ROTATION = [...GIRLS, ...BOYS];
-const SUB_CHAR = "player"; // sub-agent 的預設角色：趙活
+const SUB_CHAR = "player"; // sub-agent 的角色：趙活
+// sub-agent 的趙活表情從這些裡抽（去掉背影、童年、招式圖這些臉裁不好的），依位址固定，不會每次重抽。
+const SUB_EXPR = ["angry1", "angry2", "angry3", "blood", "caught", "close_eye", "close_eye_laugh", "close_eye_nervous", "determined", "doubt", "eye_mask_nervous1", "gloomy2", "hurt", "hurt2", "laugh1", "laugh2", "mask", "nervous1", "nervous2", "nervous3", "normal", "normal2", "normal3", "old", "oraora", "revel", "sad1", "shock", "special1", "stupid", "suck1", "suck3", "suck4"];
+const subExpr = (addr) => {
+  let h = [...addr].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 0x9e3779b1) >>> 0, 0x811c9dc5);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return SUB_EXPR[((h ^ (h >>> 13)) >>> 0) % SUB_EXPR.length];
+};
 
 // 沒有 pane 的 sub-agent 不在 agents() 裡，要從 terminals() 的 parent 找。它的狀態是原始字：
 // error 當求援；done 當歇息（它是向 parent 回報，parent 的功成才是消息）。
@@ -46,9 +53,9 @@ const fmtK = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 // 選中框的光暈（像霓虹燈管）：[離框線的距離（負＝往外）, 顏色]
 const GLOW = [[-1, "#f0a0a0b3"], [-2, "#e8909070"], [-3, "#e0868645"], [-4, "#d87c7c26"], [-5, "#d07a7a12"], [0, "#f0a0a099"], [1, "#e8909055"], [2, "#e0868628"], [3, "#d87c7c10"]];
 
-function avatar(key, status, box, t, dim) {
+function avatar(key, status, box, t, dim, e) {
   const c = CHARS[key];
-  const r = crop(key, box, status);
+  const r = crop(key, box, status, e);
   return div()
     .relative()
     .size(box)
@@ -57,7 +64,7 @@ function avatar(key, status, box, t, dim) {
     .bg(c.tile)
     .border(1)
     .border_color(t.input)
-    .child(image(sprite(key, status)).absolute().left(r.left).top(r.top).w(r.w).h(r.h))
+    .child(image(e ? spriteFile(key, e) : sprite(key, status)).absolute().left(r.left).top(r.top).w(r.w).h(r.h))
     .when(dim, (el) => el.child(div().absolute().inset_0().bg("#0c0f14a0")));
 }
 
@@ -182,7 +189,7 @@ export default class HuoxiaAgents extends View {
   // - 關掉的 agent 從紀錄移除，角色讓出來；只在那台機器連上（layout ready）時才清，剛啟動還沒連上的遠端不會被清掉。
   // - 終端機編號會重複使用：另記位址當時的 pane（shared("huoxia.charPane")），pane 不同就是新的 agent，重新分配。
   // - 新 agent 依序挑目前沒人在用的角色（女角再男角）；十五位都在用時，挑用的人最少的那位。
-  // sub-agent（subs 裡的位址）預設都是趙活，不佔輪流的名額。
+  // sub-agent（subs 裡的位址）預設都是趙活，不佔輪流的名額（表情隨機，見 subExpr）。
   assign(list, subs = new Set()) {
     const map = { ...(shared("huoxia.chars") ?? {}) };
     const paneOf = { ...(shared("huoxia.charPane") ?? {}) };
@@ -357,7 +364,7 @@ export default class HuoxiaAgents extends View {
           cx.stop_propagation();
           openOverlay({ mod: "huoxia-agents", kind: "popup", width: 400, height: 300, props: { picker: true, address: k.address, session: kidName(k) } });
         })
-        .child(avatar(key, st, 24, t, st === "idle"))))
+        .child(avatar(key, st, 24, t, st === "idle", key === SUB_CHAR ? subExpr(k.address) : undefined))))
       .child(div().flex_1().min_w(0).truncate().text_color(st === "idle" ? t.muted : t.foreground).child(kidName(k)))
       .child(div().flex_none().text_size(10.5).text_color(t[st] ?? t.dim).child(WORD[st] ?? st));
   }
