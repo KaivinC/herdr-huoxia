@@ -8,7 +8,7 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, shared, setShared, appHome, theme, checking } from "herdr";
 import * as fs from "fs/promises";
-import { CHARS, STATES, exprOf, spriteFile, crop } from "./chars.js";
+import { CHARS, STATES, exprOf, faceFile } from "./chars.js";
 
 const WORD_STATE = { working: "修練中", done: "功成", blocked: "求援", idle: "歇息" };
 const HINT = { working: "正在工作", done: "做完了", blocked: "需要你回話", idle: "閒著" };
@@ -31,9 +31,9 @@ function label(e) {
 }
 
 function face(key, e, box, border) {
-  const c = CHARS[key], r = crop(key, box, null, e);
+  const c = CHARS[key];
   return div().relative().size(box).flex_none().overflow_hidden().bg(c.tile).border(border ? 2 : 1).border_color(border ?? "#33373e")
-    .child(image(spriteFile(key, e)).absolute().left(r.left).top(r.top).w(r.w).h(r.h));
+    .child(image(faceFile(key, e, box)).size_full());
 }
 
 export default class HuoxiaExpr extends View {

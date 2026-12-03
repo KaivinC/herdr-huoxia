@@ -7,7 +7,7 @@
 import { div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, shared, readTextFile, appHome, checking } from "herdr";
-import { CHARS, sprite, crop } from "./chars.js";
+import { CHARS, exprOf, faceFile } from "./chars.js";
 import { readUsage } from "./usage.js";
 import { gaugeRows, guideLine, hpOf, CREAM, NAME_BG } from "./hud.js";
 
@@ -41,9 +41,8 @@ function folder(cwd) {
 
 function avatar(key, status, box) {
   const c = CHARS[key];
-  const r = crop(key, box, status);
   return div().relative().size(box).flex_none().overflow_hidden().bg(c.tile)
-    .child(image(sprite(key, status)).absolute().left(r.left).top(r.top).w(r.w).h(r.h));
+    .child(image(faceFile(key, exprOf(key, status), box)).size_full());
 }
 
 export class PaneHead {

@@ -1,28 +1,28 @@
 // 活俠傳角色：立繪在 assets/huoxia/<group>/<key>/<expr>.webp（LoM-wiki 原圖，透明底、直式）。
-// a = 寬/高，cx/cy = 臉中心佔圖寬/高的比例；hy = 整顆頭（含頭髮）中心的高度比例，沒填就用 cy - 0.035。z = 個別縮放、dx = 往右移幾個框寬、dy = 往下移幾個框高（讓頭頂露出來）。
+// a = 寬/高，cx/cy = 臉中心佔圖寬/高的比例；hy = 整顆頭（含頭髮）中心的高度比例，沒填就用 cy - 0.035。z = 個別縮放。
 // expr：各狀態（working 修練中 / done 功成 / blocked 求援 / idle 歇息）預設用哪張表情，沒有的就退回 normal。
 // 女角的預設是 2026-12-02 在「活俠傳表情挑選」網頁上選的。
 // 使用者在 Herdr 裡隨時可以改（huoxia-expr 視窗）：存在 shared("huoxia.expr")[key][status]，比這裡的預設優先。
 // 這個檔有四份（huoxia-agents / huoxia-toast / huoxia-say / huoxia-expr），mod 不能跨資料夾 import，改時一起改。
 
-import { shared } from "herdr";
+import { shared, settings } from "herdr";
 
 export const CHARS = {
-  girl_0: { name: "唐默鈴", group: "girls", dy: 0, a: 0.428, cx: 0.48, cy: 0.52, tile: "#5a2a2e", expr: { working: "special3", done: "proud", blocked: "special2", idle: "normal" } },
-  girl_1: { name: "瑞杏", group: "girls", dy: 0.04, a: 0.753, cx: 0.50, cy: 0.49, tile: "#5e3a4e", expr: { working: "special", done: "laugh1", blocked: "gloomy", idle: "normal" } },
-  girl_2: { name: "葉雲裳", group: "girls", dx: 0.03, dy: -0.03, a: 0.535, cx: 0.49, cy: 0.52, tile: "#3f5a4c", expr: { working: "stick", done: "laugh3", blocked: "nervous4", idle: "close_eye" } },
-  girl_3: { name: "虞小梅", group: "girls", dx: -0.03, dy: 0.06, a: 0.618, cx: 0.49, cy: 0.43, tile: "#5e2f2f", expr: { working: "angry3", done: "shy4", blocked: "berserk_normal", idle: "normal" } },
-  girl_4: { name: "上官螢", group: "girls", dy: 0.09, a: 0.541, cx: 0.47, cy: 0.42, tile: "#4a3a5e", expr: { working: "endure", done: "laugh2", blocked: "shy", idle: "normal" } },
-  girl_5: { name: "夏侯蘭", group: "girls", dy: 0.03, a: 0.618, cx: 0.46, cy: 0.42, tile: "#2c3c6a", expr: { working: "block", done: "love", blocked: "cry", idle: "normal" } },
-  girl_6: { name: "郁竹", group: "girls", dx: -0.06, a: 0.588, cx: 0.47, cy: 0.49, tile: "#4d5232", expr: { working: "angry2", done: "swim", blocked: "sad2", idle: "normal" } },
-  girl_7: { name: "魏菊", group: "girls", dx: -0.03, dy: 0.05, a: 0.618, cx: 0.47, cy: 0.52, tile: "#6a5326", expr: { working: "special", done: "drunk", blocked: "messy_nervous2", idle: "normal" } },
-  girl_8: { name: "龍湘", group: "girls", dx: -0.06, dy: 0.07, a: 0.588, cx: 0.45, cy: 0.37, tile: "#2f4f58", expr: { working: "angry3", done: "girl8_drumstick", blocked: "sad", idle: "normal" } },
+  girl_0: { name: "唐默鈴", group: "girls", a: 0.428, cx: 0.48, cy: 0.52, tile: "#5a2a2e", expr: { working: "special3", done: "proud", blocked: "special2", idle: "normal" } },
+  girl_1: { name: "瑞杏", group: "girls", a: 0.753, cx: 0.50, cy: 0.49, tile: "#5e3a4e", expr: { working: "special", done: "laugh1", blocked: "gloomy", idle: "normal" } },
+  girl_2: { name: "葉雲裳", group: "girls", a: 0.535, cx: 0.49, cy: 0.52, tile: "#3f5a4c", expr: { working: "stick", done: "laugh3", blocked: "nervous4", idle: "close_eye" } },
+  girl_3: { name: "虞小梅", group: "girls", a: 0.618, cx: 0.49, cy: 0.43, tile: "#5e2f2f", expr: { working: "angry3", done: "shy4", blocked: "berserk_normal", idle: "normal" } },
+  girl_4: { name: "上官螢", group: "girls", a: 0.541, cx: 0.47, cy: 0.42, tile: "#4a3a5e", expr: { working: "endure", done: "laugh2", blocked: "shy", idle: "normal" } },
+  girl_5: { name: "夏侯蘭", group: "girls", a: 0.618, cx: 0.46, cy: 0.42, tile: "#2c3c6a", expr: { working: "block", done: "love", blocked: "cry", idle: "normal" } },
+  girl_6: { name: "郁竹", group: "girls", a: 0.588, cx: 0.47, cy: 0.49, tile: "#4d5232", expr: { working: "angry2", done: "swim", blocked: "sad2", idle: "normal" } },
+  girl_7: { name: "魏菊", group: "girls", a: 0.618, cx: 0.47, cy: 0.52, tile: "#6a5326", expr: { working: "special", done: "drunk", blocked: "messy_nervous2", idle: "normal" } },
+  girl_8: { name: "龍湘", group: "girls", a: 0.588, cx: 0.45, cy: 0.37, tile: "#2f4f58", expr: { working: "angry3", done: "girl8_drumstick", blocked: "sad", idle: "normal" } },
   player: { name: "趙活", group: "boys", a: 0.618, cx: 0.47, cy: 0.41, tile: "#34495a", expr: { done: "laugh1", blocked: "nervous1", idle: "close_eye" } },
-  brother1: { name: "唐布衣", group: "boys", dy: 0.06, a: 0.765, cx: 0.44, cy: 0.40, tile: "#2f3e4a", expr: { done: "laugh1", blocked: "nervous1", idle: "serious" } },
+  brother1: { name: "唐布衣", group: "boys", a: 0.765, cx: 0.44, cy: 0.40, tile: "#2f3e4a", expr: { done: "laugh1", blocked: "nervous1", idle: "serious" } },
   brother2: { name: "唐錚", group: "boys", a: 0.706, cx: 0.46, cy: 0.45, tile: "#2c3a52", expr: { done: "laugh1", blocked: "nervous1", idle: "close_eye" } },
-  brother3: { name: "唐陞", group: "boys", z: 0.85, dy: 0.03, a: 0.488, cx: 0.47, cy: 0.43, tile: "#34483f", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
-  brother4: { name: "唐惟元", group: "boys", z: 0.8, dy: 0.06, a: 0.541, cx: 0.52, cy: 0.51, tile: "#2f4650", expr: { done: "laugh1", blocked: "nervous1", idle: "gloomy2" } },
-  master: { name: "唐中翎", group: "boys", z: 0.85, dy: 0.04, a: 0.618, cx: 0.50, cy: 0.38, tile: "#3a4656", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
+  brother3: { name: "唐陞", group: "boys", z: 0.85, a: 0.488, cx: 0.47, cy: 0.43, tile: "#34483f", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
+  brother4: { name: "唐惟元", group: "boys", z: 0.8, a: 0.541, cx: 0.52, cy: 0.51, tile: "#2f4650", expr: { done: "laugh1", blocked: "nervous1", idle: "gloomy2" } },
+  master: { name: "唐中翎", group: "boys", z: 0.85, a: 0.618, cx: 0.50, cy: 0.38, tile: "#3a4656", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
 };
 
 export const GIRLS = Object.keys(CHARS).filter((k) => CHARS[k].group === "girls");
@@ -84,19 +84,17 @@ const SAY_HEAD = 92, SAY_LIFT = 330, SAY_BAND = 132; // 頭頂空間下限（原
 export const sayHead = (key) => Math.round(Math.max(SAY_HEAD, (HEAD_ROOM[key] ?? 0) + 14) * SAY_SCALE);
 export const sayHeight = (key) => sayHead(key) + SAY_LIFT + SAY_BAND;
 
-// 這張表情圖的臉位置：{ cx, hy, z, dx, dy }（hy＝放在頭像框正中的那一點，佔圖高）。
+// 這張表情圖的臉位置：{ cx, hy, z }（hy＝整顆頭中心，佔圖高）。
 export function faceOf(key, e) {
   const c = CHARS[key], f = FACE[key]?.[e] ?? {};
   const cy = f.cy ?? c.cy;
-  return { cx: f.cx ?? c.cx, hy: f.cy != null ? cy - 0.035 : (c.hy ?? cy - 0.035), z: (c.z ?? 1) * (f.z ?? 1), dx: c.dx ?? 0, dy: c.dy ?? 0 };
+  return { cx: f.cx ?? c.cx, hy: f.cy != null ? cy - 0.035 : (c.hy ?? cy - 0.035), z: (c.z ?? 1) * (f.z ?? 1) };
 }
 
-// 一個 box×box 的頭像框裡，立繪要放多大、偏多少，臉才會在中間。
-// status：哪個狀態的表情（決定寬高比）；e：直接指定表情名（選表情視窗用）。
-export function crop(key, box, status, e) {
-  const ex = e ?? (status ? exprOf(key, status) : "normal");
-  const c = faceOf(key, ex);
-  const h = Math.round(box * 4.5 * c.z);
-  const w = h * aspectOf(key, ex);
-  return { h, w: Math.round(w), left: Math.round(box / 2 - c.cx * w + c.dx * box), top: Math.round(box / 2 - c.hy * h + (c.dy - 0.09) * box) };
+// 頭像用 tools/faces.py 裁好的臉（邊長跟它的 SIZES 一起改），挑不小於 box × Herdr zoom × 2 的最小那份。
+// mod 拿不到系統縮放，2 是假設最差的 200%／Retina 螢幕，圖才不會被放大。
+export function faceFile(key, e, box) {
+  const px = box * (settings()?.zoom ?? 1) * 2;
+  const n = [48, 64, 96, 128].find((n) => n >= px) ?? 128;
+  return `assets/huoxia/faces/${n}/${key}/${e}.webp`;
 }

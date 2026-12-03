@@ -10,7 +10,7 @@
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, shared, agents } from "herdr";
-import { CHARS, sprite, crop, aspectOf, exprOf, faceOf } from "./chars.js";
+import { CHARS, sprite, aspectOf, exprOf, faceOf } from "./chars.js";
 import { callOf } from "./persona.js";
 
 const CREAM = "#ece6d6";
