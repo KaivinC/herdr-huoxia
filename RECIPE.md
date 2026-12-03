@@ -43,6 +43,7 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 
 ## Watch out
 
+- The `spaces` and `tabs` blocks are `window_drag`: anything there that must get its own drag or press (space rows, tabs, buttons) calls `cx.stop_propagation()` on left mouse down, or the press moves the window instead.
 - Mods can't import across folders: `chars.js` is copied into `huoxia-agents`, `huoxia-toast`, `huoxia-say`, `huoxia-expr` (and `persona.js` into the first three). Change them together.
 - Sprite expressions differ in width and composition (child, full-body, action art). A single face center crops some of them to hair only; `chars.js` keeps `ASPECT` and `FACE` overrides per expression.
 - gpui-base `InputState.new` throws during render: create text inputs in the View's `init()` (`initTalkInputs`).

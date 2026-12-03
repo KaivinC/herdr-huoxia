@@ -526,7 +526,8 @@ export default class Spaces extends View {
           .when(fromIndex < i, line => line.bottom(0))
           .when(fromIndex > i, line => line.top(0)),
       ))
-      .on_mouse_down("left", () => {
+      .on_mouse_down("left", (_e, cx) => {
+        cx.stop_propagation();
         this.pressed = w.id;
         this.over = w.id;
       })
