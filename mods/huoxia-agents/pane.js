@@ -42,7 +42,7 @@ function folder(cwd) {
 function avatar(key, status, box) {
   const c = CHARS[key];
   return div().relative().size(box).flex_none().overflow_hidden().bg(c.tile)
-    .child(image(faceFile(key, exprOf(key, status))).size_full());
+    .child(image(faceFile(key, exprOf(key, status), box)).size_full());
 }
 
 export class PaneHead {

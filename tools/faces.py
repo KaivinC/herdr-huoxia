@@ -5,7 +5,7 @@ from PIL import Image
 from imgutils.detect import detect_faces, detect_heads
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "huoxia")
-SIZES = (128,)  # 跟 chars.js 的 faceFile 一起改
+SIZES = (48, 96, 128)  # 跟 chars.js 的 faceFile 一起改
 FACE, CY = 0.68, 0.63  # 臉框邊長佔頭像邊長的比例、臉中心在頭像的高度（照原本手調的頭像量出來的中位數）
 MANUAL = {"girl_5/block": (660, 700, 520)}  # 偵測不到臉的圖：臉中心 x、y 與臉框邊長（原圖 px）
 

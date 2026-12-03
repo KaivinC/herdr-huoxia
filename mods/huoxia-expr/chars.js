@@ -91,7 +91,8 @@ export function faceOf(key, e) {
   return { cx: f.cx ?? c.cx, hy: f.cy != null ? cy - 0.035 : (c.hy ?? cy - 0.035), z: (c.z ?? 1) * (f.z ?? 1) };
 }
 
-// 頭像用 tools/faces.py 裁好的臉。
-export function faceFile(key, e) {
-  return `assets/huoxia/faces/128/${key}/${e}.webp`;
+// 頭像用 tools/faces.py 裁好的臉（邊長跟它的 SIZES 一起改），挑至少 2 倍 box 的那份。
+export function faceFile(key, e, box) {
+  const n = [48, 96, 128].find((n) => n >= box * 2) ?? 128;
+  return `assets/huoxia/faces/${n}/${key}/${e}.webp`;
 }

@@ -33,7 +33,7 @@ function label(e) {
 function face(key, e, box, border) {
   const c = CHARS[key];
   return div().relative().size(box).flex_none().overflow_hidden().bg(c.tile).border(border ? 2 : 1).border_color(border ?? "#33373e")
-    .child(image(faceFile(key, e)).size_full());
+    .child(image(faceFile(key, e, box)).size_full());
 }
 
 export default class HuoxiaExpr extends View {

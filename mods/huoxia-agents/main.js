@@ -63,7 +63,7 @@ function avatar(key, status, box, t, dim, e) {
     .bg(c.tile)
     .border(1)
     .border_color(t.input)
-    .child(image(faceFile(key, e ?? exprOf(key, status))).size_full())
+    .child(image(faceFile(key, e ?? exprOf(key, status), box)).size_full())
     .when(dim, (el) => el.child(div().absolute().inset_0().bg("#0c0f14a0")));
 }
 
