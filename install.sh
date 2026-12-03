@@ -36,7 +36,8 @@ for m in "$src"/mods/huoxia-*/; do
   if [ -d "$to" ]; then find "$to" -mindepth 1 -maxdepth 1 ! -name '*.d.ts' ! -name jsconfig.json -exec rm -rf {} +; fi
   mkdir -p "$to"; cp -R "$m". "$to/"
 done
-cp "$src/themes/huoxia-day.json" "$src/themes/huoxia-night.json" "$dst/themes/"
+cp "$src/themes/huoxia-day.json" "$dst/themes/"
+rm -f "$dst/themes/huoxia-night.json"  # 舊版的深色主題，已拿掉
 cp -R "$src/fonts/." "$dst/fonts/"
 cp -R "$src/backgrounds/." "$dst/backgrounds/"
 mkdir -p "$dst/assets/huoxia"; cp -R "$src/assets/huoxia/." "$dst/assets/huoxia/"; cp "$src/assets/LICENSE.md" "$dst/assets/"

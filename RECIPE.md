@@ -18,7 +18,7 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 - **Dialogue box (報信)**: a borderless window 380px tall spanning the work area just above the status bar. The upper part is transparent and the character's half-body portrait rises on the right; the lower 132px is a dark gradient band with the character's epithet (e.g. 點蒼明珠) and name in brush type (LXGW WenKai TC), the line in cream 18px ending with `　◆`, and two diamond buttons 前往 / 略過.
 - Working spinner: a spinning Tang-clan kunai (`kunai.svg`, diamond blade, wrapped grip, ring pommel, tinted, 1.1 s per turn) in tabs and name plates. The agent list is separated from the spaces above by a vermilion (`#c8402c`) ink brush stroke (`ink-line.svg`, 260×16, heavy start breaking into dry-brush strands) instead of a line.
 - Fonts: UI in Noto Serif TC; names in LXGW WenKai TC; the date in Zhi Mang Xing (simplified-Chinese font: never use it for names).
-- Themes: `huoxia-day` (light appearance) and `huoxia-night` (dark); both are dark-panelled with translucent `canvas` so the background shows through.
+- Theme: `huoxia-day` only, used in both light and dark appearance (a separate dark theme looked the same and was dropped); dark-panelled with translucent `canvas` so the background shows through.
 
 ## How it behaves
 
@@ -34,7 +34,7 @@ Left sidebar (268px, translucent dark `chrome` `#12161da0`) over a full-window b
 
 ## Built from
 
-- `layouts/huoxia.json`: root row, `titlebar: none`, `toast: "huoxia-toast"`, theme `{light: huoxia-day, dark: huoxia-night}`, `ui_font: Noto Serif TC`, background image, `terminal_opacity: 0.5`. Sidebar column → `huoxia-spaces` (window_drag) + `huoxia-agents` + footer `huoxia-chrome {footer: true}`. Work column → `huoxia-tabs` (66px, window_drag), a row with the active tab (pane frame: transparent background, `veil: 0.2`, `lone: true`, header `{mod: huoxia-agents, height: 48}`) and a hidden Files/Changes stack (shipped `files`, `changes`), then `huoxia-status`.
+- `layouts/huoxia.json`: root row, `titlebar: none`, `toast: "huoxia-toast"`, theme `huoxia-day`, `ui_font: Noto Serif TC`, background image, `terminal_opacity: 0.5`. Sidebar column → `huoxia-spaces` (window_drag) + `huoxia-agents` + footer `huoxia-chrome {footer: true}`. Work column → `huoxia-tabs` (66px, window_drag), a row with the active tab (pane frame: transparent background, `veil: 0.2`, `lone: true`, header `{mod: huoxia-agents, height: 48}`) and a hidden Files/Changes stack (shipped `files`, `changes`), then `huoxia-status`.
 - `huoxia-spaces`, `huoxia-tabs`, `huoxia-chrome`, `huoxia-status`: clones of the shipped `spaces`, `tabs`, `workspace-chrome`, `workspace-status`, restyled. `huoxia-status` also measures the work area (`on_window_mouse_move` bounds) into `shared("huoxia.geom")` for the dialogue box.
 - `huoxia-agents`: the agent list (`main.js`), the pane name plate (`pane.js`, used when `props().pane` is set), bars (`hud.js`, `window.paint_path` polygons), characters (`chars.js`: face center, zoom, aspect, default expressions, per-expression face overrides), personas (`persona.js`), lines (`talk.js`), usage reading (`usage.js`), settings (`talkset.js`). Uses `agents()`, `panes()`, `setAgentOrder`, `shared`/`setShared` (`huoxia.chars`, `huoxia.expr`, `huoxia.talk`), `openOverlay`, `hc read`, `exec`, `readTextFile`, `nextCommand`.
 - `huoxia-say` (dialogue window), `huoxia-toast` (layout toast), `huoxia-expr` (expression picker), `huoxia-bg` (background picker: rewrites the root `background.image` path in the shown layout file).

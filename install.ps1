@@ -47,7 +47,7 @@ Get-ChildItem (Join-Path $src 'mods') -Directory | Where-Object Name -like 'huox
   Copy-Tree "mods\$($_.Name)"
 }
 Copy-Tree 'themes\huoxia-day.json'
-Copy-Tree 'themes\huoxia-night.json'
+Remove-Item (Join-Path $dst 'themes\huoxia-night.json') -ErrorAction SilentlyContinue   # 舊版的深色主題，已拿掉
 Copy-Tree 'fonts'
 Copy-Tree 'backgrounds'   # 只新增／覆蓋，自己加的圖不會被刪
 Copy-Tree 'assets\huoxia'

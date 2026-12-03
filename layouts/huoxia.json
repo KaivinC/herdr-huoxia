@@ -3,7 +3,7 @@
   "type": "row",
   "titlebar": "none",
   "traffic_lights": [12, 16],
-  "theme": { "light": "huoxia-day", "dark": "huoxia-night" },
+  "theme": "huoxia-day",
   "ui_font": "Noto Serif TC",
   "toast": "huoxia-toast",
   "background": { "image": "backgrounds/tangmen-day.webp", "fit": "cover" },
