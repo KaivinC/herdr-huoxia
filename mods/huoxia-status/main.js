@@ -2,7 +2,7 @@
 // 從 workspace-status 複製來改的；字改中文、用菱形分隔、底色半透明讓背景圖透出來。
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, settings, shared, setShared } from "herdr";
+import { spaces, agents, terminals, theme, run, window, keys, settings, shared, setShared } from "herdr";
 
 const CREAM = "#ece6d6";
 const DIM = "#a9a597";
@@ -21,7 +21,11 @@ export default class HuoxiaStatus extends View {
     const t = theme();
     const space = spaces().find((s) => s.active);
     const list = agents();
-    const needs = list.filter((a) => a.status === "blocked").length;
+    // 沒有 pane 的 sub-agent 不在 agents() 裡：卡住的也算進求援人數。
+    const listed = new Set(list.map((a) => a.address)), terms = terminals(), byAddr = new Map(terms.map((k) => [k.address, k]));
+    const under = (k, n = 0) => n < 20 && Boolean(k?.parent) && (listed.has(k.parent) || under(byAddr.get(k.parent), n + 1));
+    const subsBlocked = terms.filter((k) => k.state === "live" && !listed.has(k.address) && (k.status === "blocked" || k.status === "error") && under(k)).length;
+    const needs = list.filter((a) => a.status === "blocked").length + subsBlocked;
     const sep = () => div().text_size(8).text_color("#e0782a").child("◆");
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
     // 記下工作區底邊在視窗中的位置（游標一動就量），報信對話框（huoxia-say）照它擺。

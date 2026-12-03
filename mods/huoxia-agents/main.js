@@ -1,10 +1,11 @@
 // 活俠傳風格的 Agent 列表：角色頭像、session 名稱、時限（額度）與氣力（session token）兩條。
 // 點卡片 → 跳到那個 pane；點頭像 → 選角色（女角／男角），選好記在 shared("huoxia.chars")。
+// sub-agent（agent 用 hc run 開出來的終端機）列在它的 parent 卡片底下：點一下，有 pane 的跳過去，沒有的開 peek。
 // 用量資料來自 data/huoxia/usage/<terminal>.json（Claude Code statusline 寫入，見 statusline.ps1）。
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
+import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand } from "herdr";
 import { CHARS, GIRLS, BOYS, sprite, crop } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf } from "./hud.js";
@@ -15,6 +16,28 @@ import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.j
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const ROTATION = [...GIRLS, ...BOYS];
+const SUB_CHAR = "player"; // sub-agent 的預設角色：趙活
+
+// 沒有 pane 的 sub-agent 不在 agents() 裡，要從 terminals() 的 parent 找。它的狀態是原始字：
+// error 當求援；done 當歇息（它是向 parent 回報，parent 的功成才是消息）。
+// 有 pane 的（被 keep 的）也在 agents() 裡，用它自己的狀態。
+const kidStatus = (k, listed) => {
+  if (listed.has(k.address)) return listed.get(k.address);
+  const s = k.status;
+  return s === "error" ? "blocked" : s === "done" ? "idle" : (s ?? "idle");
+};
+const kidName = (k) => k.name || k.template || k.program?.name || k.address;
+
+// addr 底下還活著的 sub-agent，深度優先，每個帶著畫在前面的樹狀線。
+function tree(all, addr, lead = [], seen = new Set()) {
+  if (seen.has(addr)) return [];
+  seen.add(addr);
+  const kids = all.filter((k) => k.parent === addr && k.state === "live");
+  return kids.flatMap((k, i) => {
+    const last = i === kids.length - 1;
+    return [{ t: k, lines: [...lead, last ? "└" : "├"] }, ...tree(all, k.address, [...lead, last ? "" : "│"], seen)];
+  });
+}
 
 // 去掉 agent 放在標題前的狀態符號（✳、⠋、[ ! ] …）。
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
@@ -159,7 +182,8 @@ export default class HuoxiaAgents extends View {
   // - 關掉的 agent 從紀錄移除，角色讓出來；只在那台機器連上（layout ready）時才清，剛啟動還沒連上的遠端不會被清掉。
   // - 終端機編號會重複使用：另記位址當時的 pane（shared("huoxia.charPane")），pane 不同就是新的 agent，重新分配。
   // - 新 agent 依序挑目前沒人在用的角色（女角再男角）；十五位都在用時，挑用的人最少的那位。
-  assign(list) {
+  // sub-agent（subs 裡的位址）預設都是趙活，不佔輪流的名額。
+  assign(list, subs = new Set()) {
     const map = { ...(shared("huoxia.chars") ?? {}) };
     const paneOf = { ...(shared("huoxia.charPane") ?? {}) };
     const before = JSON.stringify([map, paneOf]);
@@ -172,6 +196,7 @@ export default class HuoxiaAgents extends View {
       if (gone || reused || !CHARS[map[addr]]) { delete map[addr]; delete paneOf[addr]; }
     }
     for (const a of list) {
+      if (!map[a.address] && subs.has(a.address)) map[a.address] = SUB_CHAR;
       if (!map[a.address]) {
         const count = {};
         for (const k of Object.values(map)) count[k] = (count[k] ?? 0) + 1;
@@ -305,31 +330,70 @@ export default class HuoxiaAgents extends View {
       );
   }
 
+  // parent 卡片底下的一列 sub-agent：樹狀線、小頭像（點它換角色）、名稱、狀態字。
+  subRow(t, s, key) {
+    const k = s.t;
+    const st = kidStatus(k, this.listed);
+    const kept = this.listed.has(k.address);
+    return h_flex()
+      .id(`sub-${k.address}`)
+      .flex_none()
+      .h(28)
+      .pl(24)
+      .pr(6)
+      .items_center()
+      .text_size(11.5)
+      .cursor_pointer()
+      .tooltip(`${k.program?.name ?? "sub-agent"}${key ? ` · ${CHARS[key].name}` : ""} · ${kept ? "前往" : "查看"}`)
+      .when(st === "blocked", (el) => el.bg("#be2d2338"))
+      .when(st === "done", (el) => el.bg("#9cc49a1a"))
+      .hover((h) => h.bg(t.hover))
+      .on_click(() => run(kept ? "pane.focus" : "terminal.peek", { terminal: k.address }))
+      .children(s.lines.map((l) => div().w(14).flex_none().text_color(t.dim).child(l || " ")))
+      .when(Boolean(key), (el) => el.child(div()
+        .id(`sub-av-${k.address}`)
+        .mr(7)
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "huoxia-agents", kind: "popup", width: 400, height: 300, props: { picker: true, address: k.address, session: kidName(k) } });
+        })
+        .child(avatar(key, st, 24, t, st === "idle"))))
+      .child(div().flex_1().min_w(0).truncate().text_color(st === "idle" ? t.muted : t.foreground).child(kidName(k)))
+      .child(div().flex_none().text_size(10.5).text_color(t[st] ?? t.dim).child(WORD[st] ?? st));
+  }
+
   render(cx) {
     if (this.head) return this.head.render(cx);
     const t = theme();
     if (props()?.picker) return this.picker(t);
     if (props()?.talkSettings) return talkSettingsView();
+    const every = agents();
+    this.listed = new Map(every.map((a) => [a.address, a.status]));
+    const terms = terminals();
+    const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
+    // sub-agent 也各有角色（預設趙活，有沒有 pane 都一樣）。
+    const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));
+    const map = this.assign([...every, ...kids.filter((k) => !this.listed.has(k.address))], new Set(kids.map((k) => k.address)));
+    // 已經列在某張卡片底下的（有 pane 的 sub-agent）不再自己佔一張卡片。
+    const nested = new Set(kids.map((k) => k.address));
     // 排序：釘選的在最上面，其餘照第一次出現的先後（新的在上），狀態改變不換位置。
     // seq 是「最近變動」，狀態一改就會變，所以不用它；第一次看到的順序記在 localStorage，重開也一樣。
-    const all = agents();
     if (!this.firstSeen) { try { this.firstSeen = JSON.parse(localStorage.getItem("firstSeen") ?? "{}") || {}; } catch { this.firstSeen = {}; } }
     const fs = this.firstSeen;
-    const fresh = all.filter((a) => fs[a.address] == null).sort((x, y) => x.seq - y.seq);
+    const fresh = every.filter((a) => fs[a.address] == null).sort((x, y) => x.seq - y.seq);
     if (fresh.length) {
       let n = Math.max(0, ...Object.values(fs));
       for (const a of fresh) fs[a.address] = ++n;
-      const live = new Set(all.map((a) => a.address));
+      const live = new Set(every.map((a) => a.address));
       // 關掉的只在記太多時才清（剛啟動時遠端機器還沒連上，馬上清會讓它們重連後跑到最上面）
       const keys = Object.keys(fs); if (keys.length > 300) for (const k of keys) if (!live.has(k)) delete fs[k];
       try { localStorage.setItem("firstSeen", JSON.stringify(fs)); } catch {}
     }
-    let list = [...all].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
+    const list = every.filter((a) => !nested.has(a.address)).sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
     setAgentOrder(list.map((a) => a.address));
-    const map = this.assign(list);
     // agent 剛變成功成／求援 → 背景叫 Claude 用它的角色寫一句報信台詞（talk.js）。
     if (this.talking) {
-      for (const a of list) {
+      for (const a of every) {
         const before = this.lastStatus[a.address];
         // 求援但你正看著它 → Herdr 不會發通知，這裡也不報。
         if (before && before !== a.status && (a.status === "done" || (a.status === "blocked" && !a.focused)) && map[a.address]) {
@@ -337,6 +401,18 @@ export default class HuoxiaAgents extends View {
           cx.spawn(async () => { await writeTalk(snap, key, status); });
         }
         this.lastStatus[a.address] = a.status;
+      }
+      // 沒有 pane 的 sub-agent 卡住了：由它自己的角色求援（「前往」會跳到那個 sub-agent）。
+      for (const a of list) {
+        for (const { t: k } of trees.get(a.address)) {
+          if (this.listed.has(k.address)) continue;
+          const st = kidStatus(k, this.listed), before = this.lastStatus[k.address];
+          if (before && before !== st && st === "blocked" && map[k.address]) {
+            const key = map[k.address], snap = { address: k.address, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
+            cx.spawn(async () => { await writeTalk(snap, key, "blocked"); });
+          }
+          this.lastStatus[k.address] = st;
+        }
       }
     }
 
@@ -366,7 +442,7 @@ export default class HuoxiaAgents extends View {
           .px(8)
           .gap(3)
           .overflow_y_scrollbar()
-          .children(list.map((a) => this.card(t, a, map[a.address]))),
+          .children(list.flatMap((a) => [this.card(t, a, map[a.address]), ...trees.get(a.address).map((s) => this.subRow(t, s, map[s.t.address]))])),
       );
   }
 }
