@@ -5,7 +5,9 @@
 //     name: "",           // 你的名字（空＝趙活）：角色的叫法照它套，例如 {姓}師兄、阿{名}
 //     call: "",           // 統一稱呼（空＝各角色自己的叫法）；唐錚的「廢物」不受影響
 //     codexPath: "",      // codex／claude 的完整路徑（空＝自動找，見 talk.js candidates）
-//     claudePath: "" }
+//     claudePath: "",
+//     stay: 30,           // 對話框停幾秒自動關（1–999）
+//     sticky: false }     // true＝不自動關，要按略過／前往／點透明處
 // talk.js 讀它決定怎麼寫台詞；main.js 讀 on 決定要不要報。
 
 import { div } from "gpui-kit";
@@ -14,10 +16,13 @@ import { shared, setShared, closeOverlay, props, theme, window } from "herdr";
 import { CHARS } from "./chars.js";
 import { callOf } from "./persona.js";
 
-export const TALK_DEFAULT = { on: true, source: "ai", model: "gpt-6-luna", name: "", call: "", codexPath: "", claudePath: "" };
+export const TALK_DEFAULT = { on: true, source: "ai", model: "gpt-6-luna", name: "", call: "", codexPath: "", claudePath: "", stay: 30, sticky: false };
 export function talkSettings() {
   const settings = { ...TALK_DEFAULT, ...(shared("huoxia.talk") ?? {}) };
   if (settings.model !== "sonnet") settings.model = TALK_DEFAULT.model;
+  const n = Math.round(Number(settings.stay));
+  settings.stay = Number.isFinite(n) ? Math.min(999, Math.max(1, n)) : TALK_DEFAULT.stay;
+  settings.sticky = settings.sticky === true;
   return settings;
 }
 
@@ -46,6 +51,7 @@ export function talkSettingsView() {
     .child(opt("ts-on", s.on, "跳出角色對話框", "由那個 Agent 的角色來報信", () => set({ on: true })))
     .child(opt("ts-off", !s.on, "不報信", "只保留 Herdr 原本的提示音", () => set({ on: false })))
     .when(s.on, (el) => el
+      .child(stayView(label, s, set, opt))
       .child(addressView(label))
       .child(label("台詞怎麼來"))
       .child(opt("ts-ai", s.source === "ai", "由模型寫台詞",
@@ -62,6 +68,12 @@ export function talkSettingsView() {
 // InputState 只能在 View 的 init() 建：main.js 開報信設定時呼叫 initTalkInputs()。
 const inputs = {};
 export function initTalkInputs() {
+  const st = inputs.stay = InputState.new({ value: String(talkSettings().stay), placeholder: "30" });
+  // 秒數：1–999 的整數才存（同時切到「自動關閉」）；打到一半或打錯先不存，只記草稿讓欄位下面顯示提示。
+  st.on("change", () => {
+    const v = st.value().trim(), ok = /^\d{1,3}$/.test(v) && Number(v) >= 1;
+    setShared("huoxia.talk", ok ? { ...talkSettings(), stay: Number(v), sticky: false, stayDraft: undefined } : { ...talkSettings(), stayDraft: v });
+  });
   for (const [f, ph] of [["name", "趙活"], ["call", "留空＝各角色自己的叫法，例如 老大"], ["codexPath", "留空＝自動找"], ["claudePath", "留空＝自動找"]]) {
     const st = inputs[f] = InputState.new({ value: talkSettings()[f] ?? "", placeholder: ph });
     st.on("change", () => setShared("huoxia.talk", { ...talkSettings(), [f]: st.value().trim() }));
@@ -102,4 +114,22 @@ function pathView(label, kind) {
     .child(div().text_size(11).text_color(used === null ? t.blocked : t.muted).child(
       used === null ? `上次找不到 ${kind}，請填完整路徑，例如 ${eg}`
         : used ? `目前用：${used}` : `例如 ${eg}`));
+}
+
+// 對話框停留：自動關（秒數 1–999）或不自動關。秒數欄打字時直接存；不是 1–999 的整數就不存，欄位下面提示。
+function stayView(label, s, set, opt) {
+  const t = theme();
+  const raw = String((shared("huoxia.talk") ?? {}).stayDraft ?? s.stay);
+  const bad = !/^\d{1,3}$/.test(raw) || Number(raw) < 1;
+  return v_flex().gap(6)
+    .child(label("對話框停留"))
+    .child(h_flex().id("ts-stay").gap(10).px(10).py(5).items_center().cursor_pointer()
+      .border(1).border_color(!s.sticky ? t.accent : t.input).when(!s.sticky, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover))
+      .on_click(() => set({ sticky: false }))
+      .child(div().size(10).flex_none().rounded(5).border(1).border_color(!s.sticky ? t.accent : t.muted).when(!s.sticky, (el) => el.bg(t.accent)))
+      .child(div().text_size(13).child("自動關閉，停"))
+      .child(div().w(64).flex_none().child(field("stay")))
+      .child(div().text_size(13).child("秒"))
+      .child(div().flex_1().text_size(11.5).text_color(bad ? t.blocked : t.muted).child(bad ? "請填 1–999" : "1–999 秒")))
+    .child(opt("ts-sticky", s.sticky, "不自動關閉", "要按略過、前往，或點對話框上方透明的地方才會關", () => set({ sticky: true })));
 }

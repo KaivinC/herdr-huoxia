@@ -1,7 +1,7 @@
 // 活俠傳報信對話框：照遊戲的劇情對話畫面，橫在工作區最下方。
 // 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none" }) 打開（新的一則會先關掉舊的），
 // props = { terminal, key, status, text }。window 型浮層不搶鍵盤、不會像 toast 那樣 5 秒被收掉；
-// 這裡自己計時 12 秒關。位置／寬度來自 shared("huoxia.geom")（huoxia-status 量到的工作區）。
+// 這裡自己計時關（秒數來自報信設定，預設 30 秒；設成不自動關時只能手動關）。位置／寬度來自 shared("huoxia.geom")（huoxia-status 量到的工作區）。
 // 版面：上面透明，只有立繪的頭肩冒出來；下面一條深色對話帶，稱號＋楷書名字、米白大字台詞、句尾「下一句」記號（菱形疊 V 字，會動）、
 // 右邊菱形框（frame-*.png）「前往／略過」。點對話帶＝前往，點透明處＝關掉。
 // chars.js / persona.js 是 huoxia-agents 的複本（mod 不能跨資料夾 import）。
@@ -81,7 +81,8 @@ function nextMark(frame) {
 export default class HuoxiaSay extends View {
   init(_props, cx) {
     const p = props() ?? {};
-    if (p.overlay) cx.timer.after(p.ms ?? 12000, () => closeOverlay(p.overlay));
+    // ms：停多久自動關（報信設定的「對話框停留」）；0＝不自動關，要使用者按略過、前往或點透明處。
+    if (p.overlay && p.ms !== 0) cx.timer.after(p.ms ?? 30000, () => closeOverlay(p.overlay));
     this.frame = 0;
     cx.timer.every(80, (cx) => { this.frame = (this.frame + 1) % NEXT_FRAMES; cx.notify(); });
   }

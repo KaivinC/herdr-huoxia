@@ -115,7 +115,7 @@ export default class HuoxiaAgents extends View {
         for (;;) {
           const c = await nextCommand();
           if (c === "talk-settings") {
-            openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 720, props: { talkSettings: true } });
+            openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 840, props: { talkSettings: true } });
             continue;
           }
           if (c !== "preview") continue;

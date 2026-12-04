@@ -73,7 +73,7 @@ function warnMissing(kind) {
   const now = Date.now();
   if (now - (warned[kind] ?? 0) < 600000) return;
   warned[kind] = now;
-  openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 770, props: { talkSettings: true, missing: kind } });
+  openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 890, props: { talkSettings: true, missing: kind } });
 }
 
 function tidy(out, key) {
@@ -94,6 +94,7 @@ function tidy(out, key) {
 // 浮層高度隨角色而定（chars.js sayHeight：頭髮高的角色多留頭頂空間）。
 let sayOpen = null; // 目前開著的報信視窗 id
 export function say(terminal, key, status, text, ms) {
+  if (ms == null) { const s = talkSettings(); ms = s.sticky ? 0 : s.stay * 1000; } // 報信設定的停留秒數；0＝不自動關
   const g = shared("huoxia.geom");
   const h = sayHeight(key);
   const spec = { mod: "huoxia-say", kind: "window", frame: "none", height: h,
