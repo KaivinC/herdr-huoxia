@@ -1,5 +1,6 @@
 // 活俠傳報信對話框：照遊戲的劇情對話畫面，橫在工作區最下方。
-// 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none" }) 打開（新的一則會先關掉舊的），
+// 由 huoxia-agents/talk.js 用 openOverlay({ kind: "window", frame: "none" }) 打開；同時只開一則，其他排在 shared("huoxia.sayQueue")，
+// 這則關掉時（close()）由這裡開下一則（見 openNext）。
 // props = { terminal, key, status, text }。window 型浮層不搶鍵盤、不會像 toast 那樣 5 秒被收掉；
 // 這裡自己計時關（秒數來自報信設定，預設 30 秒；設成不自動關時只能手動關）。位置／寬度來自 shared("huoxia.geom")（huoxia-status 量到的工作區）。
 // 版面：上面透明，只有立繪的頭肩冒出來；下面一條深色對話帶，稱號＋楷書名字、米白大字台詞、句尾「下一句」記號（菱形疊 V 字，會動）、
@@ -8,8 +9,8 @@
 
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run } from "herdr";
-import { CHARS, sprite, aspectOf, exprOf, faceOf, sayHead, SAY_SCALE } from "./chars.js";
+import { props, closeOverlay, openOverlay, run, agents, shared, setShared } from "herdr";
+import { CHARS, sprite, aspectOf, exprOf, faceOf, sayHead, sayHeight, SAY_SCALE } from "./chars.js";
 
 // 浮層高度隨角色而定：chars.js 的 sayHeight(key)（talk.js 開浮層時用）。
 const FACE_R = 220; // 立繪臉中心離右緣多遠
@@ -78,13 +79,40 @@ function nextMark(frame) {
   return box.child(mark);
 }
 
+// 排隊的下一則：跳過已經不用報的（那個 Agent 不在了，或狀態變了：功成後已經看過、求援已經解決），開第一則還要報的。
+// 開的位置和 talk.js 的 sayOpenSpec 一樣算（mod 不能跨資料夾 import，兩邊一起改）。
+function openNext() {
+  const queue = [...(shared("huoxia.sayQueue") ?? [])];
+  const live = new Map(agents().map((a) => [a.address, a.status]));
+  let item;
+  while ((item = queue.shift())) {
+    if (item.preview || !item.terminal || live.get(item.terminal) === item.status) break;
+  }
+  setShared("huoxia.sayQueue", queue);
+  if (!item) return;
+  const g = shared("huoxia.geom"), h = sayHeight(item.key);
+  const spec = { mod: "huoxia-say", kind: "window", frame: "none", height: h, props: item };
+  if (g?.w && g.z) Object.assign(spec, { width: g.w, at: { x: g.x, y: Math.max(0, Math.round(g.y - h * g.z)) } });
+  else spec.width = 0.8;
+  try { setShared("huoxia.sayOpen", { id: openOverlay(spec), terminal: item.terminal }); } catch {}
+}
+
 export default class HuoxiaSay extends View {
   init(_props, cx) {
     const p = props() ?? {};
+    if (p.overlay) setShared("huoxia.sayOpen", { id: p.overlay, terminal: p.terminal ?? null });
     // ms：停多久自動關（報信設定的「對話框停留」）；0＝不自動關，要使用者按略過、前往或點透明處。
     if (p.overlay && p.ms !== 0) cx.timer.after(p.ms ?? 30000, () => closeOverlay(p.overlay));
     this.frame = 0;
     cx.timer.every(80, (cx) => { this.frame = (this.frame + 1) % NEXT_FRAMES; cx.notify(); });
+  }
+
+  // 這則關掉了（不管怎麼關的）：清掉「開著」的紀錄，換排隊的下一則。
+  async close() {
+    const p = props() ?? {};
+    if (!p.overlay || shared("huoxia.sayOpen")?.id !== p.overlay) return;
+    setShared("huoxia.sayOpen", null);
+    openNext();
   }
 
   render() {
@@ -93,6 +121,7 @@ export default class HuoxiaSay extends View {
     const c = CHARS[key];
     const m = p.status === "blocked" ? "blocked" : "done";
     const close = () => { if (p.overlay) closeOverlay(p.overlay); };
+    const waiting = (shared("huoxia.sayQueue") ?? []).length;
     const go = () => { if (p.terminal) run("agent.focus", { terminal: p.terminal }); close(); };
 
     // 半身立繪放右邊：臉中心離右緣 FACE_R，頭在浮層上緣下方一點，身體往下被對話帶蓋住、超出的裁掉。
@@ -133,6 +162,9 @@ export default class HuoxiaSay extends View {
             .child(div().max_w(820).text_size(18).line_height("28px").max_h(56).overflow_hidden().text_color(CREAM)
               .child(p.text ?? ""))
             .child(div().mb(-2).child(nextMark(this.frame ?? 0)))))
+        // 排隊中的報信數（略過或前往後會接著跳出來）
+        .when(waiting > 0, (el) => el.child(div().absolute().right(FACE_R + 150).top(12).w(114).text_center()
+          .text_size(12).text_color("#cfc6b0").child(`後面還有 ${waiting} 則`)))
         // 菱形按鈕
         .child(h_flex().absolute().right(FACE_R + 150).top(0).bottom(0).gap(10).items_center()
           .child(button("hx-go", "前往", go))

@@ -92,20 +92,38 @@ function tidy(out, key) {
 // 遊戲對話框（huoxia-say）：window 型浮層、無邊框，貼在工作區最下方（狀態列上面）。
 // 位置來自 huoxia-status 量到的 shared("huoxia.geom")；還沒量到就用整個視窗寬、置中。
 // 浮層高度隨角色而定（chars.js sayHeight：頭髮高的角色多留頭頂空間）。
-let sayOpen = null; // 目前開著的報信視窗 id
-export function say(terminal, key, status, text, ms) {
-  if (ms == null) { const s = talkSettings(); ms = s.sticky ? 0 : s.stay * 1000; } // 報信設定的停留秒數；0＝不自動關
+// 排隊：同時只開一則。開著時新來的排進 shared("huoxia.sayQueue")，等目前這則關掉（時間到、略過、前往、點透明處），
+// huoxia-say 的 close() 再開下一則（它會跳過狀態已經變了的，例如功成後你已經看過、求援已經解決）。
+// shared("huoxia.sayOpen")＝目前開著的那則 id（huoxia-say 開起來時寫、關掉時清）。
+// 同一個 Agent 的新報信取代它在隊伍裡的舊的；目前顯示的就是它的話，直接換掉。預覽（now）也插隊直接換掉。
+export function sayOpenSpec(item) {
   const g = shared("huoxia.geom");
-  const h = sayHeight(key);
-  const spec = { mod: "huoxia-say", kind: "window", frame: "none", height: h,
-    props: { terminal, key, status, text, ms } };
+  const h = sayHeight(item.key);
+  const spec = { mod: "huoxia-say", kind: "window", frame: "none", height: h, props: item };
   if (g?.w && g.z) Object.assign(spec, { width: g.w, at: { x: g.x, y: Math.max(0, Math.round(g.y - h * g.z)) } });
   else spec.width = 0.8;
-  // 不用 key：同 key 再開會「在原位取代」，沿用上一個的左上角；角色高度不同時下一個就被往下擠。改成先關舊的再照算好的位置開。
-  if (sayOpen) try { closeOverlay(sayOpen); } catch {}
-  try { sayOpen = openOverlay(spec); }
-  catch { notify({ title: `huoxia-talk ${status} ${terminal}`, body: text, level: status === "blocked" ? "warning" : "success",
-    timeout: 9000, action: { name: "agent.focus", args: { terminal } } }); }
+  return spec;
+}
+function openNow(item) {
+  // 不用 key：同 key 再開會「在原位取代」，沿用上一個的左上角；角色高度不同時下一個就被往下擠。所以照算好的位置開新的。
+  try { setShared("huoxia.sayOpen", { id: openOverlay(sayOpenSpec(item)), terminal: item.terminal }); }
+  catch { notify({ title: `huoxia-talk ${item.status} ${item.terminal}`, body: item.text, level: item.status === "blocked" ? "warning" : "success",
+    timeout: 9000, action: { name: "agent.focus", args: { terminal: item.terminal } } }); }
+}
+export function say(terminal, key, status, text, ms, now = false) {
+  if (ms == null) { const s = talkSettings(); ms = s.sticky ? 0 : s.stay * 1000; } // 報信設定的停留秒數；0＝不自動關
+  const item = { terminal, key, status, text, ms, ...(now ? { preview: true } : {}) }; // 預覽不看 Agent 狀態
+  const open = shared("huoxia.sayOpen");
+  const rest = (shared("huoxia.sayQueue") ?? []).filter((q) => !terminal || q.terminal !== terminal);
+  if (!open?.id) { setShared("huoxia.sayQueue", rest); openNow(item); return; }
+  if (now || (terminal && open.terminal === terminal)) {
+    // 插到最前面再關掉目前這則：huoxia-say 關掉時會把它開出來。
+    setShared("huoxia.sayQueue", [item, ...rest]);
+    try { closeOverlay(open.id); }
+    catch { setShared("huoxia.sayQueue", rest); setShared("huoxia.sayOpen", null); openNow(item); } // 那則其實已經不在了
+    return;
+  }
+  setShared("huoxia.sayQueue", [...rest, item]);
 }
 
 export async function writeTalk(agent, key, status) {

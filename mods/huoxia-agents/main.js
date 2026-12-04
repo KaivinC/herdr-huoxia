@@ -125,7 +125,7 @@ export default class HuoxiaAgents extends View {
           const key = (a && map[a.address]) || "girl_2";
           const blocked = (this.previewN = (this.previewN ?? 0) + 1) % 2 === 0;
           say(a?.address ?? null, key, blocked ? "blocked" : "done",
-            blocked ? "這是求援時的樣子：我卡在一個問題上，等你回話。" : "這是功成時的樣子：交代的活兒做完了，回來看看吧。", 60000);
+            blocked ? "這是求援時的樣子：我卡在一個問題上，等你回話。" : "這是功成時的樣子：交代的活兒做完了，回來看看吧。", 60000, true);
         }
       });
       return;
