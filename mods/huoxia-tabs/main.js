@@ -191,7 +191,7 @@ export default class HuoxiaTabs extends View {
       .child(div().id("tab-new").size(44).self_center().relative().top(8).flex_none().flex().items_center().justify_center()
         .cursor_pointer().tooltip("新增分頁").on_window_mouse_move(hoverIcon("tab-new"))
         .on_mouse_down("left", stop)
-        .on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
+        .on_click(() => run("tab.new"))
         .child(toolbarIcon("tab-new", "tab-add", "svg", 35)))
       .child(panels)
       .when(w?.buttons, el => el.child(h_flex().self_start().mt(6).child(button("minimize", w.platform === "windows" ? svg("mods/huoxia-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
