@@ -8,6 +8,18 @@ import { isClaude } from "./setup.js";
 const DIR = ".config/herdr-app/data/huoxia/usage";
 const ID = /^[A-Za-z0-9_.-]+$/;
 
+// statusline.sh 寫的是 Claude 原始的 statusline 輸入（{terminal, updated, raw}）；這裡換成跟 statusline.ps1 一樣的
+// { terminal, session, model, context: { used, size }, limits, updated }。舊格式（已經算好的）原樣回傳。
+function normalize(u) {
+  const p = u?.raw;
+  if (!p || typeof p !== "object") return u;
+  const cw = p.context_window ?? {}, size = cw.context_window_size ?? null, cu = cw.current_usage;
+  const used = cu ? (cu.input_tokens ?? 0) + (cu.cache_creation_input_tokens ?? 0) + (cu.cache_read_input_tokens ?? 0)
+    : cw.used_percentage != null && size != null ? Math.floor(size * cw.used_percentage / 100) : null;
+  return { terminal: u.terminal, session: p.session_id, model: p.model?.display_name, context: { used, size },
+    limits: p.rate_limits ?? null, updated: u.updated };
+}
+
 function split(address) {
   const i = address.lastIndexOf("/");
   return i < 0 ? { machine: null, id: address } : { machine: address.slice(0, i), id: address.slice(i + 1) };
@@ -81,10 +93,10 @@ export async function readUsage(address, agent) {
   if (!agent || !isClaude(agent)) return null;
   if (!machine) {
     const txt = await readTextFile(`${appHome()}/data/huoxia/usage/${id}.json`);
-    return txt ? JSON.parse(txt) : null;
+    return txt ? normalize(JSON.parse(txt)) : null;
   }
   const r = await exec("sh", ["-c", `cat "$HOME/${DIR}/${id}.json" 2>/dev/null`], { on: machine, timeout: 8000 });
-  return r.code === 0 && r.stdout.trim() ? JSON.parse(r.stdout) : null;
+  return r.code === 0 && r.stdout.trim() ? normalize(JSON.parse(r.stdout)) : null;
 }
 
 // 一群 Agent：本機各讀各的，遠端每台機器只跑一次 exec（一行一個檔：「id<TAB>json」）。
@@ -105,7 +117,7 @@ export async function readUsageMany(agents) {
       for (const line of (r.stdout ?? "").split("\n")) {
         const tab = line.indexOf("\t");
         if (tab < 0) continue;
-        try { out[`${machine}/${line.slice(0, tab)}`] = JSON.parse(line.slice(tab + 1)); } catch {}
+        try { out[`${machine}/${line.slice(0, tab)}`] = normalize(JSON.parse(line.slice(tab + 1))); } catch {}
       }
     } catch {}
   }

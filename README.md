@@ -57,7 +57,7 @@ HP 的重置時間來自該機器預設登入的 Codex 帳號。角色卡和窗�
 - 備份 `~/.claude/settings.json`（存成 `settings.json.bak-huoxia`），只改 `statusLine` 那一項。
 - 你原本有 statusline 的話，會存到 `~/.config/herdr-app/data/huoxia/statusline-next.txt` 繼續顯示。
 - 設定好之後，**重開那台的 Claude session** 才會生效。條子在 Claude 回第一則訊息後出現數字。
-- Linux／macOS 和遠端機器需要 `jq`。
+- 不需要另外裝 jq 之類的工具。
 
 <details>
 <summary>手動設定</summary>
