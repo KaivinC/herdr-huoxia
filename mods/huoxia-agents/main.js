@@ -110,6 +110,12 @@ export default class HuoxiaAgents extends View {
       this.lastStatus = {}; // 上次看到的狀態，用來抓「剛變成功成／求援」的那一刻
       if (checking()) return;
       this.talking = true;
+      // shared 會存到硬碟，但對話框（window 浮層）不會跟著重開。上次關 Herdr 時開著的那則
+      // （尤其設成不自動關閉時）會留下 huoxia.sayOpen，重開後 say() 以為還有一則開著，新報信全排進隊伍、永遠不跳。
+      // 看守一啟動就清掉；排隊裡的舊報信也一起丟掉，免得重開機後跳出一串過時的話。
+      // （切版面會關掉所有 window，所以看守重新 init 時不會有對話框開著。）
+      if (shared("huoxia.sayOpen")) setShared("huoxia.sayOpen", null);
+      if ((shared("huoxia.sayQueue") ?? []).length) setShared("huoxia.sayQueue", []);
       // 「活俠傳：預覽報信」：不用等 agent 做完，直接秀一則對話框（停 60 秒，點掉就關）。
       cx.spawn(async (cx) => {
         for (;;) {
