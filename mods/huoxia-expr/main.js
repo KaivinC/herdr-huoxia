@@ -101,10 +101,13 @@ export default class HuoxiaExpr extends View {
       [order[i], order[j]] = [order[j], order[i]];
       setAssign({ order });
     };
-    const arrow = (id, label, ok, action) => div().id(id).w(20).text_size(12).flex().justify_center()
-      .when(ok, (el) => el.cursor_pointer().text_color(DIM).hover((s) => s.bg(t.hover).text_color(CREAM))
+    // ‹ › 做成有框的小按鈕，文字用奶油色，才看得出能按；到頭的那顆只留淡框。
+    const arrow = (id, label, ok, action) => div().id(id).w(26).h(20).text_size(15).font_bold().flex().items_center().justify_center()
+      .border(1).rounded(3)
+      .when(ok, (el) => el.cursor_pointer().text_color(CREAM).border_color("#6a6f78").bg("#2a2e35")
+        .hover((s) => s.bg(ACCENT + "55").border_color(ACCENT))
         .on_click((_e, cx) => { action(); cx.notify(); }))
-      .when(!ok, (el) => el.text_color("#3a3d44")).child(label);
+      .when(!ok, (el) => el.text_color("#4a4d54").border_color("#2c2f35")).child(label);
 
     let n = 0;
     const cards = div().flex().flex_wrap().gap(8).children(a.order.map((k, i) => {
@@ -120,7 +123,7 @@ export default class HuoxiaExpr extends View {
             .child(div().text_size(10.5).text_color(on ? ACCENT : "#5a5d63").child(on ? (a.random ? "可分配" : `第 ${num} 順位`) : "不分配"))))
         .child(h_flex().items_center().justify_between()
           .child(arrow(`as-up-${k}`, "‹", i > 0, () => move(i, -1)))
-          .child(div().text_size(10).text_color("#5a5d63").child(on ? "點頭像關掉" : "點頭像打開"))
+          .child(div().text_size(10.5).text_color(DIM).child(on ? "點頭像關掉" : "點頭像打開"))
           .child(arrow(`as-dn-${k}`, "›", i < a.order.length - 1, () => move(i, 1))));
     }));
 
