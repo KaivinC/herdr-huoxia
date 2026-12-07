@@ -34,7 +34,7 @@ git clone https://github.com/KaivinC/herdr-huoxia && cd herdr-huoxia && sh insta
 | 想做什麼 | 怎麼做 |
 |---|---|
 | 換某個 Agent 的角色 | 點它卡片上的頭像 |
-| 換角色各狀態的表情 | `Ctrl+Shift+P` →「活俠傳：換表情」 |
+| 換角色各狀態的表情、調整新 agent 怎麼分配角色 | 點頭像 →「設定…」，或 `Ctrl+Shift+P` →「活俠傳：設定」 |
 | 換背景 | 點側欄左上的日期，或 `Ctrl+Shift+P` →「活俠傳：換背景」 |
 | 看報信長什麼樣 | `Ctrl+Shift+P` →「活俠傳：預覽報信」 |
 | 選報信模型、改用固定句、調對話框停留秒數或關掉報信 | `Ctrl+Shift+P` →「活俠傳：報信設定」 |

@@ -1,8 +1,8 @@
 {
   "place": "none",
-  "title": "換表情",
+  "title": "設定",
   "overlay": { "width": 760, "height": 600 },
   "palette": [
-    { "title": "活俠傳：換表情", "command": "mod.open", "args": { "name": "huoxia-expr" }, "words": "expression portrait sprite 表情 立繪 角色" }
+    { "title": "活俠傳：設定（換表情、角色分配）", "command": "mod.open", "args": { "name": "huoxia-expr" }, "words": "settings expression portrait sprite assign rotation 設定 表情 立繪 角色 分配 換表情" }
   ]
 }

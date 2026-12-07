@@ -16,7 +16,17 @@ import { isClaude, machineOf, statuslineReady, setupStatusline } from "./setup.j
 
 const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "歇息" };
 const ROTATION = [...GIRLS, ...BOYS];
-const SUB_CHAR = "player"; // sub-agent 的角色：趙活
+const SUB_CHAR = "player"; // 趙活：sub-agent 預設的角色；他的表情隨機抽（subExpr）
+// 角色分配設定（設定視窗的「角色分配」分頁，huoxia-expr 寫）：shared("huoxia.assign") =
+//   { order: [角色…] 輪流順序, off: [角色…] 不自動分配, random: 從沒人用的裡隨機挑, sub: sub-agent 用的角色 }
+// order 裡沒有的角色（之後新增的）接在後面；全部都關掉時退回全部角色。
+function assignRule() {
+  const r = shared("huoxia.assign") ?? {};
+  const order = [...new Set([...(r.order ?? []).filter((k) => CHARS[k]), ...ROTATION])];
+  const off = new Set(r.off ?? []);
+  const pool = order.filter((k) => !off.has(k));
+  return { pool: pool.length ? pool : order, random: Boolean(r.random), sub: CHARS[r.sub] ? r.sub : SUB_CHAR };
+}
 // sub-agent 的趙活表情從這些裡抽（去掉背影、童年、招式圖這些臉裁不好的），依位址固定，不會每次重抽。
 const SUB_EXPR = ["angry1", "angry2", "angry3", "blood", "caught", "close_eye", "close_eye_laugh", "close_eye_nervous", "determined", "doubt", "eye_mask_nervous1", "gloomy2", "hurt", "hurt2", "laugh1", "laugh2", "mask", "nervous1", "nervous2", "nervous3", "normal", "normal2", "normal3", "old", "oraora", "revel", "sad1", "shock", "special1", "stupid", "suck1", "suck3", "suck4"];
 const subExpr = (addr) => {
@@ -205,8 +215,8 @@ export default class HuoxiaAgents extends View {
   // 每個 agent 一個角色（shared("huoxia.chars")：位址 → 角色）。
   // - 關掉的 agent 從紀錄移除，角色讓出來；只在那台機器連上（layout ready）時才清，剛啟動還沒連上的遠端不會被清掉。
   // - 終端機編號會重複使用：另記位址當時的 pane（shared("huoxia.charPane")），pane 不同就是新的 agent，重新分配。
-  // - 新 agent 依序挑目前沒人在用的角色（女角再男角）；十五位都在用時，挑用的人最少的那位。
-  // sub-agent（subs 裡的位址）預設都是趙活，不佔輪流的名額（表情隨機，見 subExpr）。
+  // - 新 agent 從可分配的角色裡（角色分配設定，見 assignRule）依序或隨機挑目前沒人在用的；都在用時，挑用的人最少的。
+  // sub-agent（subs 裡的位址）用設定的角色（預設趙活），不佔輪流的名額。
   assign(list, subs = new Set()) {
     const map = { ...(shared("huoxia.chars") ?? {}) };
     const paneOf = { ...(shared("huoxia.charPane") ?? {}) };
@@ -219,12 +229,15 @@ export default class HuoxiaAgents extends View {
       const reused = a && paneOf[addr] && paneOf[addr] !== a.pane;
       if (gone || reused || !CHARS[map[addr]]) { delete map[addr]; delete paneOf[addr]; }
     }
+    const rule = assignRule();
     for (const a of list) {
-      if (!map[a.address] && subs.has(a.address)) map[a.address] = SUB_CHAR;
+      if (!map[a.address] && subs.has(a.address)) map[a.address] = rule.sub;
       if (!map[a.address]) {
         const count = {};
         for (const k of Object.values(map)) count[k] = (count[k] ?? 0) + 1;
-        map[a.address] = ROTATION.find((k) => !count[k]) ?? [...ROTATION].sort((x, y) => (count[x] ?? 0) - (count[y] ?? 0))[0];
+        const least = Math.min(...rule.pool.map((k) => count[k] ?? 0));
+        const can = rule.pool.filter((k) => (count[k] ?? 0) === least); // 沒人用的（都有人用就挑用的人最少的），照順序
+        map[a.address] = rule.random ? can[Math.floor(Math.random() * can.length)] : can[0];
       }
       paneOf[a.address] = a.pane;
     }
@@ -266,7 +279,7 @@ export default class HuoxiaAgents extends View {
               closeOverlay(overlay);
               openOverlay({ mod: "huoxia-expr", kind: "dialog", width: 760, height: 600, props: { key: cur } });
             })
-            .child("換表情…")),
+            .child("設定…")),
       )
       .child(
         div()

@@ -1,5 +1,8 @@
-// 活俠傳：換表情。隨時幫每個角色挑四種狀態（修練中／功成／求援／歇息）用哪張立繪。
-// 從指令面板「活俠傳：換表情」或頭像選角色視窗的「換表情…」打開（props.key = 先顯示哪個角色）。
+// 活俠傳：設定。兩個分頁：
+// 「換表情」：隨時幫每個角色挑四種狀態（修練中／功成／求援／歇息）用哪張立繪。
+// 「角色分配」：新 agent 出現時怎麼挑角色（可分配的角色、輪流順序、依序／隨機、sub-agent 用誰），
+//   存在 shared("huoxia.assign")，huoxia-agents 的 assignRule() 讀。
+// 從指令面板「活俠傳：設定」或頭像選角色視窗的「設定…」打開（props.key = 先顯示哪個角色，props.tab = 先開哪頁）。
 // 選擇存在 shared("huoxia.expr") = { [key]: { [status]: expr } }，各 mod 的 chars.js exprOf() 會優先用它；
 // 「還原」刪掉這個角色的選擇，回到 chars.js 的預設。表情清單直接讀 assets/huoxia/<group>/<key>/ 裡有哪些圖。
 // chars.js 是 huoxia-agents/chars.js 的複本（mod 不能跨資料夾 import）。
@@ -8,7 +11,21 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, shared, setShared, appHome, theme, checking } from "herdr";
 import * as fs from "fs/promises";
-import { CHARS, STATES, exprOf, faceFile } from "./chars.js";
+import { CHARS, GIRLS, BOYS, STATES, exprOf, faceFile } from "./chars.js";
+
+const ROTATION = [...GIRLS, ...BOYS]; // 預設輪流順序（跟 huoxia-agents 一樣）
+const SUB_DEFAULT = "player";
+// 目前的分配設定，缺的補預設（跟 huoxia-agents assignRule 同一套規則）。
+function assignNow() {
+  const r = shared("huoxia.assign") ?? {};
+  return {
+    order: [...new Set([...(r.order ?? []).filter((k) => CHARS[k]), ...ROTATION])],
+    off: (r.off ?? []).filter((k) => CHARS[k]),
+    random: Boolean(r.random),
+    sub: CHARS[r.sub] ? r.sub : SUB_DEFAULT,
+  };
+}
+function setAssign(patch) { setShared("huoxia.assign", { ...assignNow(), ...patch }); }
 
 const WORD_STATE = { working: "修練中", done: "功成", blocked: "求援", idle: "歇息" };
 const HINT = { working: "正在工作", done: "做完了", blocked: "需要你回話", idle: "閒著" };
@@ -40,6 +57,7 @@ export default class HuoxiaExpr extends View {
   init(_props, cx) {
     const p = props() ?? {};
     this.key = CHARS[p.key] ? p.key : "girl_0";
+    this.tab = p.tab === "assign" ? "assign" : "expr";
     this.state = "done";
     this.list = {};
     if (checking()) return;
@@ -69,9 +87,82 @@ export default class HuoxiaExpr extends View {
     setShared("huoxia.expr", all);
   }
 
+  // 「角色分配」分頁。
+  assignPage(t) {
+    const a = assignNow();
+    const off = new Set(a.off);
+    const btn = (id, label, on, action) => div().id(id).px(10).py(3).text_size(12.5).border(1).cursor_pointer()
+      .border_color(on ? ACCENT : t.input).when(on, (el) => el.bg(ACCENT + "33").text_color(CREAM)).when(!on, (el) => el.text_color(DIM))
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { action(); cx.notify(); }).child(label);
+    const move = (i, d) => {
+      const j = i + d;
+      if (j < 0 || j >= a.order.length) return;
+      const order = [...a.order];
+      [order[i], order[j]] = [order[j], order[i]];
+      setAssign({ order });
+    };
+    const arrow = (id, label, ok, action) => div().id(id).w(20).text_size(12).flex().justify_center()
+      .when(ok, (el) => el.cursor_pointer().text_color(DIM).hover((s) => s.bg(t.hover).text_color(CREAM))
+        .on_click((_e, cx) => { action(); cx.notify(); }))
+      .when(!ok, (el) => el.text_color("#3a3d44")).child(label);
+
+    let n = 0;
+    const cards = div().flex().flex_wrap().gap(8).children(a.order.map((k, i) => {
+      const on = !off.has(k);
+      const num = on ? ++n : null;
+      return v_flex().id(`as-${k}`).w(132).gap(4).p(6).bg(on ? "#1d2026" : "#121418").border(1).border_color(on ? "#3a3f48" : "#26292e")
+        .child(h_flex().items_center().gap(6)
+          .child(div().id(`as-on-${k}`).cursor_pointer().hover((s) => s.opacity(0.85)).when(!on, (el) => el.opacity(0.35))
+            .on_click((_e, cx) => { setAssign({ off: on ? [...a.off, k] : a.off.filter((x) => x !== k) }); cx.notify(); })
+            .child(face(k, "normal", 44, on ? null : "#26292e")))
+          .child(v_flex().flex_1().min_w(0)
+            .child(div().text_size(12.5).text_color(on ? CREAM : DIM).truncate().child(CHARS[k].name))
+            .child(div().text_size(10.5).text_color(on ? ACCENT : "#5a5d63").child(on ? (a.random ? "可分配" : `第 ${num} 順位`) : "不分配"))))
+        .child(h_flex().items_center().justify_between()
+          .child(arrow(`as-up-${k}`, "‹", i > 0, () => move(i, -1)))
+          .child(div().text_size(10).text_color("#5a5d63").child(on ? "點頭像關掉" : "點頭像打開"))
+          .child(arrow(`as-dn-${k}`, "›", i < a.order.length - 1, () => move(i, 1))));
+    }));
+
+    const subRow = h_flex().gap(4).flex_wrap().children(Object.keys(CHARS).map((k) =>
+      v_flex().id(`sub-${k}`).items_center().gap(2).cursor_pointer().hover((s) => s.opacity(0.85))
+        .on_click((_e, cx) => { setAssign({ sub: k }); cx.notify(); })
+        .child(face(k, "normal", 34, k === a.sub ? ACCENT : null))
+        .child(div().text_size(10).text_color(k === a.sub ? CREAM : DIM).child(CHARS[k].name))));
+
+    return v_flex().id("hx-assign").flex_1().min_h(0).gap(10).overflow_y_scrollbar()
+      .child(div().text_size(12).text_color(DIM).child("新的 agent 出現時，從亮著的角色裡挑一位目前沒人在用的；都有人用時挑用的人最少的。已經分好的不會變，點卡片頭像還是可以手動換成任何人。"))
+      .child(h_flex().items_center().gap(8)
+        .child(div().w(76).text_size(13).font_bold().child("怎麼挑"))
+        .child(btn("as-seq", "依序", !a.random, () => setAssign({ random: false })))
+        .child(btn("as-rand", "隨機", a.random, () => setAssign({ random: true })))
+        .child(div().flex_1())
+        .child(btn("as-reset", "還原預設", false, () => setShared("huoxia.assign", null))))
+      .child(h_flex().items_baseline().gap(8)
+        .child(div().w(76).text_size(13).font_bold().child("角色"))
+        .child(div().text_size(11.5).text_color(DIM).child(a.random ? "點頭像決定能不能被分到；隨機時順序不影響。" : "點頭像決定能不能被分到，‹ › 調整先分給誰。")))
+      .child(cards)
+      .child(h_flex().items_baseline().gap(8)
+        .child(div().w(76).text_size(13).font_bold().child("sub-agent"))
+        .child(div().text_size(11.5).text_color(DIM).child(`agent 叫出來的 sub-agent 都用這位（不佔輪流名額）。現在：${CHARS[a.sub].name}`)))
+      .child(subRow);
+  }
+
   render() {
     const p = props() ?? {};
     const t = theme();
+    const tabBtn = (id, label) => div().id(`tab-${id}`).px(12).py(3).text_size(13).cursor_pointer()
+      .when(this.tab === id, (el) => el.bg(ACCENT).text_color("#15171b"))
+      .when(this.tab !== id, (el) => el.text_color(CREAM).hover((s) => s.bg(t.hover)))
+      .on_click((_e, cx) => { this.tab = id; cx.notify(); }).child(label);
+    const header = h_flex().items_center().gap(10)
+      .child(div().text_size(20).font_bold().child("設定"))
+      .child(h_flex().border(1).border_color(t.input).child(tabBtn("expr", "換表情")).child(tabBtn("assign", "角色分配")))
+      .child(div().flex_1().text_size(12).text_color(DIM).child(this.tab === "expr" ? "點上面的狀態格，再點下面一張表情；選了就生效。" : "改了就生效，只影響之後新分配的 agent。"))
+      .child(div().id("hx-close").px(10).py(3).border(1).border_color(t.input).cursor_pointer().text_size(12.5)
+        .hover((s) => s.bg(t.hover)).on_click(() => { if (p.overlay) closeOverlay(p.overlay); }).child("關閉"));
+    if (this.tab === "assign") return v_flex().size_full().p(14).gap(10).bg("#15171b").text_color(CREAM).child(header).child(this.assignPage(t));
+
     const key = this.key, c = CHARS[key];
     const mine = (shared("huoxia.expr") ?? {})[key] ?? {};
     const cur = exprOf(key, this.state);
@@ -113,11 +204,7 @@ export default class HuoxiaExpr extends View {
           .child(div().text_size(9.5).text_color(DIM).truncate().child(e)))));
 
     return v_flex().size_full().p(14).gap(10).bg("#15171b").text_color(CREAM)
-      .child(h_flex().items_center().gap(10)
-        .child(div().text_size(20).font_bold().child("換表情"))
-        .child(div().flex_1().text_size(12).text_color(DIM).child("點上面的狀態格，再點下面一張表情；選了就生效。"))
-        .child(div().id("hx-close").px(10).py(3).border(1).border_color(t.input).cursor_pointer().text_size(12.5)
-          .hover((s) => s.bg(t.hover)).on_click(() => { if (p.overlay) closeOverlay(p.overlay); }).child("關閉")))
+      .child(header)
       .child(roster)
       .child(h_flex().items_baseline().gap(10)
         .child(div().text_size(22).font_bold().child(c.name))
