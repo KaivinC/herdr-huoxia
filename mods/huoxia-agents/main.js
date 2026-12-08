@@ -5,7 +5,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, machines, panes, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand, layout } from "herdr";
+import { agents, terminals, machines, panes, focused, window as herdrWindow, home, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, readTextFile, appHome, checking, nextCommand, layout } from "herdr";
 import { CHARS, GIRLS, BOYS, exprOf, faceFile } from "./chars.js";
 import { PaneHead } from "./pane.js";
 import { gaugePair, hpOf, qiOf } from "./hud.js";
@@ -313,6 +313,22 @@ export default class HuoxiaAgents extends View {
       );
   }
 
+  // 用實際取得焦點的終端判斷，點卡片、分頁或直接點窗格都走這裡。
+  readOnFocus(byAddress) {
+    const win = herdrWindow();
+    const focus = win?.active && win.visible ? focused() : null;
+    const address = focus?.shown ?? focus?.terminal ?? null;
+    const previous = this.reportFocus;
+    this.reportFocus = address;
+    if (previous === undefined || previous === address || !address) return;
+
+    const created = byAddress.get(address)?.created_ms;
+    const matches = (r) => !r.read && r.terminal === address &&
+      (r.created != null && created != null ? r.created === created : Boolean(r.pane && r.pane === focus.pane));
+    const all = shared("huoxia.reports") ?? [];
+    if (all.some(matches)) setShared("huoxia.reports", all.map((r) => matches(r) ? { ...r, read: true } : r));
+  }
+
   // 報信看守：agent 剛變成功成／求援 → 背景叫 AI 用它的角色寫一句報信台詞（talk.js）。
   watch(cx) {
     // 側欄收起來時才顯示左邊那條「›」細條（sidebar-handle），開著時它整條拿掉、不佔位置（「‹」改畫在側欄裡）。
@@ -322,6 +338,7 @@ export default class HuoxiaAgents extends View {
     if (!this.talking) return;
     const every = agents(), terms = terminals();
     const byAddress = new Map(terms.map((t) => [t.address, t]));
+    this.readOnFocus(byAddress);
     this.listed = new Map(every.map((a) => [a.address, a.status]));
     const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
     const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));

@@ -63,6 +63,9 @@ export function reportBook(view) {
   };
   return v_flex().size_full().p(12).gap(8).bg(t.popover).text_color(t.foreground)
     .child(h_flex().items_center().child(div().flex_1().text_size(16).font_bold().child("報信簿"))
+      .when(all.some((r) => !r.read), (el) => el.child(button("book-read-all", "全部標為已讀", () => {
+        setShared("huoxia.reports", reports().map((r) => r.read ? r : { ...r, read: true }));
+      })))
       .child(button("book-close", "關閉", close)))
     .when(!all.length, (el) => el.child(div().px(10).py(12).text_color(t.dim).child("尚無報信紀錄。")))
     .child(v_flex().id(`report-page-${page}`).flex_1().min_h(0).overflow_y_scrollbar()
