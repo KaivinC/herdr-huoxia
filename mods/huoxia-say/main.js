@@ -11,6 +11,7 @@ import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, openOverlay, run, agents, shared, setShared } from "herdr";
 import { CHARS, sprite, aspectOf, exprOf, faceOf, sayHead, sayHeight, SAY_SCALE } from "./chars.js";
+import { reportBook, visitReport } from "./reports.js";
 
 // 浮層高度隨角色而定：chars.js 的 sayHeight(key)（talk.js 開浮層時用）。
 const FACE_R = 220; // 立繪臉中心離右緣多遠
@@ -84,8 +85,10 @@ function nextMark(frame) {
 function openNext() {
   const queue = [...(shared("huoxia.sayQueue") ?? [])];
   const live = new Map(agents().map((a) => [a.address, a.status]));
+  const read = new Set((shared("huoxia.reports") ?? []).filter((r) => r.read).map((r) => r.id));
   let item;
   while ((item = queue.shift())) {
+    if (read.has(item.reportId)) continue;
     if (item.preview || !item.terminal || live.get(item.terminal) === item.status) break;
   }
   setShared("huoxia.sayQueue", queue);
@@ -100,6 +103,7 @@ function openNext() {
 export default class HuoxiaSay extends View {
   init(_props, cx) {
     const p = props() ?? {};
+    if (!p.status) return; // 從狀態列或指令面板開啟的是報信簿。
     if (p.overlay) setShared("huoxia.sayOpen", { id: p.overlay, terminal: p.terminal ?? null });
     // ms：停多久自動關（報信設定的「對話框停留」）；0＝不自動關，要使用者按略過、前往或點透明處。
     if (p.overlay && p.ms !== 0) cx.timer.after(p.ms ?? 30000, () => closeOverlay(p.overlay));
@@ -110,19 +114,24 @@ export default class HuoxiaSay extends View {
   // 這則關掉了（不管怎麼關的）：清掉「開著」的紀錄，換排隊的下一則。
   async close() {
     const p = props() ?? {};
-    if (!p.overlay || shared("huoxia.sayOpen")?.id !== p.overlay) return;
+    if (!p.status || !p.overlay || shared("huoxia.sayOpen")?.id !== p.overlay) return;
     setShared("huoxia.sayOpen", null);
     openNext();
   }
 
   render() {
     const p = props() ?? {};
+    if (!p.status) return reportBook(this);
     const key = CHARS[p.key] ? p.key : "girl_2";
     const c = CHARS[key];
     const m = p.status === "blocked" ? "blocked" : "done";
     const close = () => { if (p.overlay) closeOverlay(p.overlay); };
     const waiting = (shared("huoxia.sayQueue") ?? []).length;
-    const go = () => { if (p.terminal) run("agent.focus", { terminal: p.terminal }); close(); };
+    const go = () => {
+      if (p.reportId) visitReport(p.reportId);
+      else if (p.terminal) run("agent.focus", { terminal: p.terminal });
+      close();
+    };
 
     // 半身立繪放右邊：臉中心離右緣 FACE_R，頭在浮層上緣下方一點，身體往下被對話帶蓋住、超出的裁掉。
     // 立繪放大 SAY_SCALE 倍；浮層高＝頭頂空間 sayHead(key)＋臉到對話帶＋對話帶（chars.js sayHeight）。

@@ -1,1 +1,5 @@
-{ "place": "none", "title": "活俠傳對話框" }
+{
+  "place": "none",
+  "title": "報信簿",
+  "overlay": { "width": 590, "height": 480 }
+}

@@ -49,7 +49,7 @@ export function talkSettingsView() {
       .child(`找不到 ${props().missing}，這次報信先用固定句。請在下面「${props().missing} 路徑」填它的完整路徑，下次報信就會用。`)))
     .child(label("Agent 功成／求援時"))
     .child(opt("ts-on", s.on, "跳出角色對話框", "由那個 Agent 的角色來報信", () => set({ on: true })))
-    .child(opt("ts-off", !s.on, "不報信", "只保留 Herdr 原本的提示音", () => set({ on: false })))
+    .child(opt("ts-off", !s.on, "不跳出對話框", "以固定句記入報信簿，保留 Herdr 原本的提示音", () => set({ on: false })))
     .when(s.on, (el) => el
       .child(stayView(label, s, set, opt))
       .child(addressView(label))

@@ -158,6 +158,7 @@ export default class HuoxiaStatus extends View {
     const under = (k, n = 0) => n < 20 && Boolean(k?.parent) && (listed.has(k.parent) || under(byAddr.get(k.parent), n + 1));
     const subsBlocked = terms.filter((k) => k.state === "live" && !listed.has(k.address) && (k.status === "blocked" || k.status === "error") && under(k)).length;
     const needs = list.filter((a) => a.status === "blocked").length + subsBlocked;
+    const unread = (shared("huoxia.reports") ?? []).filter((r) => !r.read).length;
     const sep = () => div().text_size(8).text_color("#e0782a").child("◆");
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)).child(text);
     // 記下工作區底邊在視窗中的位置（游標一動就量），報信對話框（huoxia-say）照它擺。
@@ -195,6 +196,9 @@ export default class HuoxiaStatus extends View {
         if (!list.length) return;
         popUp({ mod: "huoxia-agents", width: 320, height: Math.min(440, 12 + list.length * 46), props: { agentMenu: true } }, this.px);
       }))
+      .child(sep())
+      .child(this.button("reports", div().whitespace_nowrap().child(unread ? `報信簿 · ${unread} 未讀` : "報信簿"),
+        "查看歷次報信", () => run("huoxia-agents.report-book")))
       .child(div().flex_1())
       .child(div().id("palette").cursor_pointer().text_color(DIM).hover((s) => s.text_color(CREAM))
         .on_click(() => run("app.palette")).child(this.hint()));

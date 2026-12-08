@@ -130,6 +130,10 @@ export default class HuoxiaAgents extends View {
       cx.spawn(async (cx) => {
         for (;;) {
           const c = await nextCommand();
+          if (c === "report-book") {
+            openOverlay({ mod: "huoxia-say", key: "huoxia-report-book", kind: "dialog", width: 590, height: 480 });
+            continue;
+          }
           if (c === "talk-settings") {
             openOverlay({ mod: "huoxia-agents", kind: "dialog", width: 460, height: 840, props: { talkSettings: true } });
             continue;
@@ -317,6 +321,7 @@ export default class HuoxiaAgents extends View {
     if (sb && strip && Boolean(sb.hidden) === Boolean(strip.hidden)) run(sb.hidden ? "layout.show" : "layout.hide", { id: "sidebar-handle" });
     if (!this.talking) return;
     const every = agents(), terms = terminals();
+    const byAddress = new Map(terms.map((t) => [t.address, t]));
     this.listed = new Map(every.map((a) => [a.address, a.status]));
     const trees = new Map(every.map((a) => [a.address, tree(terms, a.address)]));
     const kids = [...trees.values()].flatMap((subs) => subs.map((s) => s.t));
@@ -326,24 +331,30 @@ export default class HuoxiaAgents extends View {
     const list = every.filter((a) => !nested.has(a.address));
     for (const a of every) {
       const before = this.lastStatus[a.address];
-      // 求援但你正看著它 → Herdr 不會發通知，這裡也不報。
-      if (before && before !== a.status && (a.status === "done" || (a.status === "blocked" && !a.focused)) && map[a.address]) {
-        const key = map[a.address], status = a.status, snap = { ...a };
-        cx.spawn(async () => { await writeTalk(snap, key, status); });
+      const term = byAddress.get(a.address);
+      // 已被看見的功成會在 agents() 顯示 idle；原始終端仍報 done 時也記一筆。
+      const status = a.status === "idle" && term?.status === "done" ? "done" : a.status;
+      if (before && before !== status && (status === "done" || status === "blocked") && map[a.address]) {
+        const key = map[a.address], snap = { ...a, created_ms: term?.created_ms };
+        const show = a.status === "done" || (a.status === "blocked" && !a.focused);
+        cx.spawn(async () => { await writeTalk(snap, key, status, show); });
       }
-      this.lastStatus[a.address] = a.status;
+      this.lastStatus[a.address] = status;
     }
     // 沒有 pane 的 sub-agent 卡住了：由它自己的角色求援（「前往」會跳到那個 sub-agent）。
     for (const a of list) {
       for (const { t: k } of trees.get(a.address)) {
         if (this.listed.has(k.address)) continue;
-        const st = kidStatus(k, this.listed), before = this.lastStatus[k.address];
-        if (before && before !== st && st === "blocked" && map[k.address]) {
-          const key = map[k.address], snap = { address: k.address, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
-          cx.spawn(async () => { await writeTalk(snap, key, "blocked"); });
+        const st = k.status === "error" ? "blocked" : (k.status ?? "idle"), before = this.lastStatus[k.address];
+        if (before && before !== st && (st === "blocked" || st === "done") && map[k.address]) {
+          const key = map[k.address], snap = { ...k, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
+          cx.spawn(async () => { await writeTalk(snap, key, st, st === "blocked"); });
         }
         this.lastStatus[k.address] = st;
       }
+    }
+    for (const address of Object.keys(this.lastStatus)) {
+      if (!this.listed.has(address) && !nested.has(address)) delete this.lastStatus[address];
     }
   }
 

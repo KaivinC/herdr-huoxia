@@ -7,7 +7,7 @@
 
 import { exec, hc, home, appHome, notify, openOverlay, closeOverlay, shared, setShared } from "herdr";
 import * as fs from "fs/promises";
-import { CHARS, sayHeight } from "./chars.js";
+import { CHARS, exprOf, sayHeight } from "./chars.js";
 import { PERSONA, callOf, myName } from "./persona.js";
 import { talkSettings } from "./talkset.js";
 
@@ -107,12 +107,12 @@ export function sayOpenSpec(item) {
 function openNow(item) {
   // 不用 key：同 key 再開會「在原位取代」，沿用上一個的左上角；角色高度不同時下一個就被往下擠。所以照算好的位置開新的。
   try { setShared("huoxia.sayOpen", { id: openOverlay(sayOpenSpec(item)), terminal: item.terminal }); }
-  catch { notify({ title: `huoxia-talk ${item.status} ${item.terminal}`, body: item.text, level: item.status === "blocked" ? "warning" : "success",
+  catch { notify({ title: `huoxia-talk ${item.status} ${item.terminal}${item.reportId ? " " + item.reportId : ""}`, body: item.text, level: item.status === "blocked" ? "warning" : "success",
     timeout: 9000, action: { name: "agent.focus", args: { terminal: item.terminal } } }); }
 }
-export function say(terminal, key, status, text, ms, now = false) {
+export function say(terminal, key, status, text, ms, now = false, reportId = null) {
   if (ms == null) { const s = talkSettings(); ms = s.sticky ? 0 : s.stay * 1000; } // 報信設定的停留秒數；0＝不自動關
-  const item = { terminal, key, status, text, ms, ...(now ? { preview: true } : {}) }; // 預覽不看 Agent 狀態
+  const item = { terminal, key, status, text, ms, reportId, ...(now ? { preview: true } : {}) }; // 預覽不看 Agent 狀態
   const open = shared("huoxia.sayOpen");
   const rest = (shared("huoxia.sayQueue") ?? []).filter((q) => !terminal || q.terminal !== terminal);
   if (!open?.id) { setShared("huoxia.sayQueue", rest); openNow(item); return; }
@@ -126,12 +126,20 @@ export function say(terminal, key, status, text, ms, now = false) {
   setShared("huoxia.sayQueue", [...rest, item]);
 }
 
-export async function writeTalk(agent, key, status) {
+export async function writeTalk(agent, key, status, show = true) {
   const started = Date.now();
   const terminal = agent.address;
   const where = clean(agent.title) || agent.tab_name || agent.space_name || "";
   const set = talkSettings();
-  if (!set.on) return;
+  // 先留下固定句；生成台詞、彈窗排隊、略過都不會讓這一筆消失。
+  const initial = fallback(key, status, where);
+  const records = shared("huoxia.reports") ?? [];
+  const reportId = (records[0]?.id ?? 0) + 1;
+  const record = { id: reportId, at: started, terminal, pane: agent.pane ?? null, created: agent.created_ms ?? null,
+    character: CHARS[key].name, characterKey: key, expression: exprOf(key, status),
+    task: where || terminal, status, text: initial, read: false };
+  setShared("huoxia.reports", [record, ...records]);
+  if (!set.on || !show) return;
   let line = null, info = {};
   if (set.source === "ai") try {
     const r = await hc(["read", terminal, "--lines", "60"]);
@@ -147,7 +155,13 @@ export async function writeTalk(agent, key, status) {
     info = { code: out.code, raw: (out.stdout ?? "").slice(0, 200), stderr: (out.stderr ?? "").slice(0, 300) };
   } catch (e) { info = { error: String(e) }; if (e?.missing) warnMissing(e.missing); }
   const ai = Boolean(line);
-  say(terminal, key, status, line ?? fallback(key, status, where));
+  // 等模型時其他人可能已報信，這筆也可能已讀；只換台詞。
+  const current = shared("huoxia.reports") ?? [];
+  if (line) {
+    setShared("huoxia.reports", current.map((r) => r.id === reportId ? { ...r, text: line } : r));
+  }
+  const latest = current.find((r) => r.terminal === terminal);
+  if (latest?.id === reportId && !latest.read) say(terminal, key, status, line ?? initial, undefined, false, reportId);
   try {
     await fs.writeFile(`${appHome()}/data/huoxia/talk-last.json`,
       JSON.stringify({ terminal, key, status, model: set.model, ms: Date.now() - started, ai, line, ...info }, null, 2));

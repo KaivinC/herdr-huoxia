@@ -9,7 +9,7 @@
 
 import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, shared, agents } from "herdr";
+import { props, closeOverlay, run, shared, setShared, agents, terminals } from "herdr";
 import { CHARS, sprite, aspectOf, exprOf, faceOf } from "./chars.js";
 import { callOf } from "./persona.js";
 
@@ -60,7 +60,7 @@ function diamond(size) {
 // 1. huoxia-agents/talk.js 自己發的「huoxia-talk <status> <terminal>」，body 就是角色台詞（AI 寫的或固定句）→ 照畫。
 // 2. Herdr 原本的「Claude Code finished / needs you」→ 藏起來（talk.js 會接著發第 1 種，約晚 6 秒）。
 // 其他通知（非 agent）照畫，由葉雲裳代報。
-const OURS = /^huoxia-talk (done|blocked) (\S+)$/;
+const OURS = /^huoxia-talk (done|blocked) (\S+)(?: (\d+))?$/;
 
 export default class HuoxiaToast extends View {
   init() {
@@ -85,7 +85,22 @@ export default class HuoxiaToast extends View {
     const text = ours ? (p.body ?? "") : sample ? words(key, "done", "setup-wizard", p) : words(key, m, where, p);
     const program = agent?.program?.name ?? (/^(.+?) (finished|needs|is )/i.exec(p.title ?? "")?.[1] ?? "");
     const close = () => { if (p.overlay) closeOverlay(p.overlay); };
-    const go = () => { if (p.action?.name) run(p.action.name, p.action.args ?? {}); close(); };
+    const go = () => {
+      // 視窗開啟失敗時的備用通知也只讀取這一筆。
+      if (ours?.[3]) {
+        const all = shared("huoxia.reports") ?? [];
+        const r = all.find((entry) => entry.id === Number(ours[3]));
+        if (!r) { close(); return; }
+        if (!r.read) setShared("huoxia.reports", all.map((entry) => entry.id === r.id ? { ...entry, read: true } : entry));
+        const term = terminals().find((k) => k.address === terminal);
+        const live = r.created != null && term?.created_ms != null
+          ? r.created === term.created_ms && term.state === "live"
+          : Boolean(r.pane && agents().some((a) => a.address === terminal && a.pane === r.pane));
+        if (!live) { close(); return; }
+      }
+      if (p.action?.name) run(p.action.name, p.action.args ?? {});
+      close();
+    };
 
     // 照遊戲對話畫面：底部深色漸層帶、半身立繪在左、稱號＋毛筆大名壓在立繪上、
     // 米白台詞在右、句尾小 ◆、最右兩顆菱形按鈕。
