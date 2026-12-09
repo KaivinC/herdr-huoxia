@@ -354,7 +354,8 @@ export default class HuoxiaAgents extends View {
       if (before && before !== status && (status === "done" || status === "blocked") && map[a.address]) {
         const key = map[a.address], snap = { ...a, created_ms: term?.created_ms };
         const show = a.status === "done" || (a.status === "blocked" && !a.focused);
-        cx.spawn(async () => { await writeTalk(snap, key, status, show); });
+        // sub-agent 沒跳出來的報信只是在跟 parent 回報，不記進報信簿。
+        if (show || !nested.has(a.address)) cx.spawn(async () => { await writeTalk(snap, key, status, show); });
       }
       this.lastStatus[a.address] = status;
     }
@@ -363,9 +364,9 @@ export default class HuoxiaAgents extends View {
       for (const { t: k } of trees.get(a.address)) {
         if (this.listed.has(k.address)) continue;
         const st = k.status === "error" ? "blocked" : (k.status ?? "idle"), before = this.lastStatus[k.address];
-        if (before && before !== st && (st === "blocked" || st === "done") && map[k.address]) {
+        if (before && before !== st && st === "blocked" && map[k.address]) {
           const key = map[k.address], snap = { ...k, title: kidName(k), tab_name: a.tab_name, space_name: a.space_name };
-          cx.spawn(async () => { await writeTalk(snap, key, st, st === "blocked"); });
+          cx.spawn(async () => { await writeTalk(snap, key, st); });
         }
         this.lastStatus[k.address] = st;
       }
