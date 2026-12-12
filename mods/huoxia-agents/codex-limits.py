@@ -1,7 +1,16 @@
 """Read the Codex account quota over stdio on a Unix host."""
 import json
+import os
+import shutil
 import signal
 import subprocess
+
+# hc exec does not run a login shell, so PATH may miss Homebrew / npm installs.
+# The npm build is a node script (#!/usr/bin/env node), so node's folder must be on PATH too.
+home = os.path.expanduser("~")
+extra = [f"{home}/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", f"{home}/.npm-global/bin", f"{home}/.bun/bin"]
+os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", "")] + [d for d in extra if os.path.isdir(d)])
+CODEX = shutil.which("codex") or "codex"
 
 
 def timeout(signum, frame):
@@ -14,7 +23,7 @@ def request(server, message):
 
 
 with subprocess.Popen(
-    ["codex", "app-server", "--listen", "stdio://"],
+    [CODEX, "app-server", "--listen", "stdio://"],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
 ) as server:
     signal.signal(signal.SIGALRM, timeout)

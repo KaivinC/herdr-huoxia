@@ -10,9 +10,13 @@ $start.CreateNoWindow = $true
 $start.RedirectStandardInput = $true
 $start.RedirectStandardOutput = $true
 $deadline = [DateTime]::UtcNow.AddSeconds(6)
+# Process.Start writes stdin in Console.InputEncoding; on a UTF-8 console that sends a BOM first,
+# and Codex rejects the first JSON-RPC line. Use UTF-8 without BOM.
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 [void]$process.Start()
+$stdin = $process.StandardInput
 try {
-    $process.StandardInput.WriteLine('{"id":1,"method":"initialize","params":{"clientInfo":{"name":"huoxia","version":"1"}}}')
+    $stdin.WriteLine('{"id":1,"method":"initialize","params":{"clientInfo":{"name":"huoxia","version":"1"}}}')
     while ($true) {
         $ms = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
         $read = $process.StandardOutput.ReadLineAsync()
@@ -20,8 +24,8 @@ try {
         $reply = $read.Result | ConvertFrom-Json
         if ($reply.error) { break }
         if ($reply.id -eq 1) {
-            $process.StandardInput.WriteLine('{"method":"initialized"}')
-            $process.StandardInput.WriteLine('{"id":2,"method":"account/rateLimits/read","params":{}}')
+            $stdin.WriteLine('{"method":"initialized"}')
+            $stdin.WriteLine('{"id":2,"method":"account/rateLimits/read","params":{}}')
         } elseif ($reply.id -eq 2) {
             $bucket = $reply.result.rateLimitsByLimitId.codex
             if (-not $bucket) { $bucket = $reply.result.rateLimits }
@@ -30,7 +34,7 @@ try {
         }
     }
 } finally {
-    $process.StandardInput.Close()
+    $stdin.Close()
     if (-not $process.WaitForExit(500)) { $process.Kill() }
     $process.Dispose()
 }
