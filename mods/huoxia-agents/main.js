@@ -378,6 +378,7 @@ export default class HuoxiaAgents extends View {
 
   // 側欄的排序（狀態列的 agent 選單也照這個）：釘選的在最上面，其餘照第一次出現的先後（新的在上），狀態改變不換位置。
   // seq 是「最近變動」，狀態一改就會變，所以不用它；第一次看到的順序記在 localStorage，重開也一樣。
+  // 長按卡片可以拖曳換位置（move）：換的是 firstSeen 的編號，所以重開也記得，新出現的照樣排最上面。
   // 已經列在某張卡片底下的（有 pane 的 sub-agent）不再自己佔一張卡片：list 只有最上層，trees 是各自底下的 sub-agent。
   ordered() {
     const every = agents();
@@ -398,6 +399,30 @@ export default class HuoxiaAgents extends View {
     }
     const list = every.filter((a) => !nested.has(a.address)).sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || fs[y.address] - fs[x.address]);
     return { every, trees, kids, list };
+  }
+
+  // 長按拖曳放開：把 from 移到 to 的位置（往下拖放在 to 後面、往上拖放在前面）。釘選和沒釘選的各自排，不能跨組。
+  // 做法：列表現有的 firstSeen 編號由大到小，照新順序重新發一遍。
+  move(from, to) {
+    const { list } = this.ordered();
+    const i = list.findIndex((a) => a.address === from), j = list.findIndex((a) => a.address === to);
+    if (i < 0 || j < 0 || i === j || Boolean(list[i].pinned) !== Boolean(list[j].pinned)) return;
+    const fs = this.firstSeen;
+    const nums = list.map((a) => fs[a.address]).sort((x, y) => y - x);
+    const next = list.map((a) => a.address);
+    next.splice(i, 1);
+    next.splice(j, 0, from);
+    next.forEach((addr, k) => { fs[addr] = nums[k]; });
+    try { localStorage.setItem("firstSeen", JSON.stringify(fs)); } catch {}
+  }
+
+  // 拖曳中游標經過的卡片：同一組（釘選／沒釘選）才當放置目標。
+  dragOver(a, cx) {
+    if (!this.drag || this.over === a.address) return;
+    const src = agents().find((x) => x.address === this.drag);
+    if (!src || Boolean(src.pinned) !== Boolean(a.pinned)) return;
+    this.over = a.address;
+    cx.notify();
   }
 
   // 狀態列點「N Agent」彈出的選單：順序跟側欄一樣，有 pane 的 sub-agent 縮排列在 parent 底下；點一個就跳過去（跨 space 也行）。
@@ -425,7 +450,8 @@ export default class HuoxiaAgents extends View {
       }));
   }
 
-  card(t, a, key) {
+  // ghost：拖曳時跟著游標的那一份——同樣的樣子，但沒有 id、tooltip 和事件，也不擋下面卡片的滑鼠。
+  card(t, a, key, fromIndex, i, ghost = false) {
     const u = this.usage[a.address];
     const session = clean(a.title) || a.tab_name || a.space_name || a.address;
     const cwd = shortPath(panes().find((p) => p.pane === a.pane || p.terminal === a.address)?.cwd);
@@ -433,6 +459,29 @@ export default class HuoxiaAgents extends View {
     const color = t[a.status] ?? t.dim;
     const { pct: qi } = qiOf(u);
     const { hp, label: hpLabel } = hpOf(u);
+    const info = v_flex()
+      .flex_1()
+      .min_w(0)
+      .gap(1)
+      .child(
+        h_flex()
+          .gap(6)
+          .items_center()
+          .child(div().flex_1().min_w(0).truncate().text_size(12.5).line_height("16px").font_bold().text_color(idle ? t.muted : t.foreground).child(session))
+          .child(div().flex_none().text_size(11).text_color(color).child(WORD[a.status] ?? a.status)),
+      )
+      // 目前路徑：肉眼看離名稱約 4px、離血條約 10px（量字跡，不是字框）
+      .when(Boolean(cwd), (el) => el.child(div().mt(-1).mb(9.5).truncate().text_size(11.5).line_height("14px").text_color(t.dim).child(cwd)))
+      .child(gaugePair(hp, hpLabel, qi, { hpH: 7, qiH: 3, size: 9.5, gap: 0 }));
+    // 設計稿的狀態底色：求援紅底紅框發光、修練中淡橘、功成淡綠、歇息透明
+    const tint = (el) => el
+      .when(a.status === "blocked", (el) => el.bg("#be2d2338").border(1).border_color("#ff7a66"))
+      .when(a.status === "working", (el) => el.bg("#e0782a1f"))
+      .when(a.status === "done", (el) => el.bg("#9cc49a1a"));
+
+    // 拿起來的卡片：底下墊一層側欄底色（狀態底色是半透明的），加陰影，稍微透明。
+    if (ghost) return div().bg(t.chrome).border(1).border_color(t.accent).shadow_lg().opacity(0.92)
+      .child(tint(h_flex().gap(8).px(5).py(4).items_center()).child(avatar(key, a.status, 56, t, idle)).child(info));
 
     return h_flex()
       .id(`card-${a.address}`)
@@ -443,41 +492,43 @@ export default class HuoxiaAgents extends View {
       .items_center()
       .tooltip(`${a.program?.name ?? a.app ?? "agent"} · ${CHARS[key].name}`)
       .cursor_pointer()
-      // 設計稿的狀態底色：求援紅底紅框發光、修練中淡橘、功成淡綠、歇息透明
-      .when(a.status === "blocked", (el) => el.bg("#be2d2338").border(1).border_color("#ff7a66").shadow_md())
-      .when(a.status === "working", (el) => el.bg("#e0782a1f"))
-      .when(a.status === "done", (el) => el.bg("#9cc49a1a"))
+      .when(this.drag != null, (el) => el.cursor_grabbing())
+      .when(a.status === "blocked", (el) => el.shadow_md())
+      .when(true, tint)
       // 選中的 agent：玫瑰粉發光框（照遊戲立繪框）——亮線一條，內外各疊幾圈漸淡的粉線當光暈
       .when(a.focused && a.status !== "blocked", (el) => el.relative().border(1).border_color("#ffe2de")
         .children(GLOW.map(([d, c]) => div().absolute().top(d).left(d).right(d).bottom(d).border(1).border_color(c))))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => run("pane.focus", { pane: a.pane }))
+      // 長按 0.3 秒拿起來，拖到別張卡片上放開就換位置（放開在 render 的 on_window_mouse_up）。拖過之後那一下不算點擊。
+      .when(this.drag === a.address, (el) => el.opacity(0.5))
+      .when(this.drag != null && this.drag !== a.address && this.over === a.address, (el) => el.relative().child(
+        div().absolute().left(0).right(0).h(2).bg(t.accent)
+          .when(fromIndex < i, (line) => line.bottom(-2))
+          .when(fromIndex > i, (line) => line.top(-2))))
+      .on_mouse_down("left", (e, cx) => {
+        this.noClick = false;
+        this.grab = e.local_position ?? { x: 40, y: 30 }; // 按在卡片的哪裡：拿起來的卡片照這個對齊游標，不會跳
+        const tok = this.hold = a.address;
+        cx.timer.after(300, (cx) => {
+          if (this.hold !== tok) return;
+          this.drag = this.over = tok;
+          cx.notify();
+        });
+      })
+      .on_mouse_move((_e, cx) => this.dragOver(a, cx))
+      .on_click(() => { if (!this.drag && !this.noClick) run("pane.focus", { pane: a.pane }); })
       .child(
         div()
           .id(`av-${a.address}`)
           .tooltip("換角色")
           .on_click((_e, cx) => {
             cx.stop_propagation();
+            if (this.drag || this.noClick) return;
             openOverlay({ mod: "huoxia-agents", kind: "popup", width: 400, height: 300, props: { picker: true, address: a.address, session } });
           })
           .child(avatar(key, a.status, 56, t, idle)),
       )
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w(0)
-          .gap(1)
-          .child(
-            h_flex()
-              .gap(6)
-              .items_center()
-              .child(div().flex_1().min_w(0).truncate().text_size(12.5).line_height("16px").font_bold().text_color(idle ? t.muted : t.foreground).child(session))
-              .child(div().flex_none().text_size(11).text_color(color).child(WORD[a.status] ?? a.status)),
-          )
-          // 目前路徑：肉眼看離名稱約 4px、離血條約 10px（量字跡，不是字框）
-          .when(Boolean(cwd), (el) => el.child(div().mt(-1).mb(9.5).truncate().text_size(11.5).line_height("14px").text_color(t.dim).child(cwd)))
-          .child(gaugePair(hp, hpLabel, qi, { hpH: 7, qiH: 3, size: 9.5, gap: 0 })),
-      );
+      .child(info);
   }
 
   // parent 卡片底下的一列 sub-agent：樹狀線、小頭像（點它換角色）、名稱、狀態字。
@@ -494,6 +545,7 @@ export default class HuoxiaAgents extends View {
       .items_center()
       .text_size(11.5)
       .cursor_pointer()
+      .when(this.drag != null, (el) => el.cursor_grabbing())
       .tooltip(`${k.program?.name ?? "sub-agent"}${key ? ` · ${CHARS[key].name}` : ""} · ${kept ? "前往" : "查看"}`)
       .when(st === "blocked", (el) => el.bg("#be2d2338"))
       .when(st === "done", (el) => el.bg("#9cc49a1a"))
@@ -524,11 +576,30 @@ export default class HuoxiaAgents extends View {
     // sub-agent 也各有角色（預設趙活，有沒有 pane 都一樣）。
     const map = this.assign([...every, ...kids.filter((k) => !this.listed.has(k.address))], new Set(kids.map((k) => k.address)));
     setAgentOrder(list.map((a) => a.address));
+    const fromIndex = this.drag ? list.findIndex((a) => a.address === this.drag) : -1;
+    const lifted = this.drag ? every.find((a) => a.address === this.drag) : null;
     return v_flex()
       .size_full()
       .min_h(0)
       .bg(t.chrome)
       .relative()
+      .when(Boolean(lifted), (el) => el.cursor_grabbing())
+      // 拖曳中記下游標位置（相對這個側欄），拿起來的頭像跟著它畫。
+      .on_window_mouse_move((e, cx) => {
+        if (!this.drag) return;
+        this.ghost = e.local_position;
+        this.ghostW = e.bounds?.width;
+        cx.notify();
+      })
+      // 長按拖曳的放開：放在哪都會收到（放到卡片外就是取消）。
+      .on_window_mouse_up("left", (_e, cx) => {
+        const { drag, over } = this;
+        this.hold = this.drag = this.over = this.ghost = null;
+        if (!drag) return;
+        this.noClick = true;
+        if (over && over !== drag) this.move(drag, over);
+        cx.notify();
+      })
       // 收合側欄的「‹」：貼在側欄右緣，中心對齊下面的水墨分隔線（線在第 14＋8＝22px），不另外佔位置。
       // 區塊頂端以外會被裁掉，所以水墨那列上面多留 14px，小籤才能上下等長。
       .child(div().id("sidebar-collapse").absolute().top(0).right(0).w(12).h(44).flex().items_center().justify_center().rounded_l(4)
@@ -557,7 +628,11 @@ export default class HuoxiaAgents extends View {
           .px(8)
           .gap(3)
           .overflow_y_scrollbar()
-          .children(list.flatMap((a) => [this.card(t, a, map[a.address]), ...trees.get(a.address).map((s) => this.subRow(t, s, map[s.t.address]))])),
-      );
+          .children(list.flatMap((a, i) => [this.card(t, a, map[a.address], fromIndex, i), ...trees.get(a.address).map((s) => this.subRow(t, s, map[s.t.address]))])),
+      )
+      // 拿起來的整張卡片：寬度跟列表的卡片一樣（側欄寬減掉列表左右各 8），按下去的那一點對齊游標，畫在最上面。
+      .when(Boolean(lifted && this.ghost), (el) => el.child(
+        div().absolute().w(Math.max(120, (this.ghostW ?? 280) - 16)).left(this.ghost.x - (this.grab?.x ?? 40)).top(this.ghost.y - (this.grab?.y ?? 30))
+          .child(this.card(t, lifted, CHARS[map[lifted.address]] ? map[lifted.address] : "girl_2", -1, -1, true))));
   }
 }
