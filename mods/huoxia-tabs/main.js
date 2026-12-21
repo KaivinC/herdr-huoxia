@@ -7,7 +7,7 @@ const WORD = { working: "修練中", blocked: "求援", done: "功成", idle: "�
 const SEAL = "#b3261e"; // 朱印紅（分頁編號、關閉鈕滑過）
 // 角色名（跟 huoxia-agents/chars.js 同一份 key；mod 不能跨資料夾 import，只抄名字）。
 const NAMES = { girl_0: "唐默鈴", girl_1: "瑞杏", girl_2: "葉雲裳", girl_3: "虞小梅", girl_4: "上官螢", girl_5: "夏侯蘭", girl_6: "郁竹", girl_7: "魏菊", girl_8: "龍湘",
-  player: "趙活", brother1: "唐布衣", brother2: "唐錚", brother3: "唐陞", brother4: "唐惟元", master: "唐中翎" };
+  player: "趙活", brother1: "唐布衣", brother2: "唐錚", brother3: "唐陞", brother4: "唐惟元", master: "唐中翎", special3: "葉雲舟", special999: "瑞笙" };
 
 function find(node, id) {
   if (node?.id === id) return node;

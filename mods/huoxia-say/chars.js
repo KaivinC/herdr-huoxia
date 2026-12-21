@@ -23,6 +23,8 @@ export const CHARS = {
   brother3: { name: "唐陞", group: "boys", z: 0.85, a: 0.488, cx: 0.47, cy: 0.43, tile: "#34483f", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
   brother4: { name: "唐惟元", group: "boys", z: 0.8, a: 0.541, cx: 0.52, cy: 0.51, tile: "#2f4650", expr: { done: "laugh1", blocked: "nervous1", idle: "gloomy2" } },
   master: { name: "唐中翎", group: "boys", z: 0.85, a: 0.618, cx: 0.50, cy: 0.38, tile: "#3a4656", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
+  special3: { name: "葉雲舟", group: "boys", a: 0.624, cx: 0.46, cy: 0.41, tile: "#3b5048", expr: { done: "laugh1", blocked: "nervous1", idle: "special1" } },
+  special999: { name: "瑞笙", group: "boys", a: 0.706, cx: 0.46, cy: 0.40, tile: "#4a4458", expr: { done: "laugh2", blocked: "nervous1", idle: "close_eye" } },
 };
 
 export const GIRLS = Object.keys(CHARS).filter((k) => CHARS[k].group === "girls");
@@ -69,13 +71,14 @@ const FACE = {
   girl_6: Object.fromEntries(["child_haggard", "child_map", "child_nervous", "child_nervous3", "child_normal", "child_sad"].map((e) => [e, KID(0.45, 0.63)])),
   girl_8: { angry4: { cx: 0.52 } },
   player: { child: KID(0.49, 0.65) },
+  special999: Object.fromEntries(["hurt2", "hurt3", "hurt_close_eye"].map((e) => [e, { cx: 0.42, cy: 0.43 }])),
 };
 
 // 報信對話框（huoxia-say）：臉中心以上要留多少 px 才不會切到頭髮（立繪高 864 時，量各表情的髮頂，特殊立繪除外）。
 // 對話框高度跟著角色變：頭髮高的角色浮層就高一點，對話帶位置不變。
 const HEAD_ROOM = {
   girl_0: 78, girl_1: 89, girl_2: 76, girl_3: 138, girl_4: 159, girl_5: 161, girl_6: 131, girl_7: 197, girl_8: 156,
-  player: 236, brother1: 135, brother2: 224, brother3: 134, brother4: 106, master: 88,
+  player: 236, brother1: 135, brother2: 224, brother3: 134, brother4: 106, master: 88, special3: 121, special999: 150,
 };
 // 立繪放大 SAY_SCALE 倍；臉中心離對話帶上緣固定 SAY_LIFT px（照遊戲劇情畫面 ≈ 對話帶高的 1.75 倍），
 // 兩個分開調：人物大小、人物站多高。對話帶高 SAY_BAND 不變。

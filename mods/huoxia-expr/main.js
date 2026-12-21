@@ -41,7 +41,7 @@ const WORD = { normal: "平常", laugh: "笑", close: "閉", eye: "眼", eyes: "
   full: "全身", sword: "劍", drumstick: "雞腿", diffident: "畏縮", attack: "出手", determined: "決心", revel: "陶醉", suck: "挫", stupid: "呆",
   hat: "戴帽", mask: "面具", head: "頭", back: "背影", caught: "被抓", thief: "賊", ranger: "遊俠", brother: "師兄", hero: "英雄",
   landing: "落地", god: "神", thunder: "雷", unarmed: "空手", map: "地圖", half: "半", backstage: "幕後", girl8: "", mega: "巨大",
-  section: "段落", cry_laugh: "破涕為笑", close_eye_laugh: "閉眼笑" };
+  section: "段落", crazy: "劍鬼", drawn: "憔悴", brown: "褐衣", cry_laugh: "破涕為笑", close_eye_laugh: "閉眼笑" };
 function label(e) {
   if (WORD[e]) return WORD[e];
   return e.split("_").map((p) => { const m = /^([a-z]+?)(\d*)$/.exec(p); return m ? (WORD[m[1]] ?? m[1]) + (m[2] || "") : p; }).join("");

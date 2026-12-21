@@ -22,7 +22,7 @@ const BRUSH = "LXGW WenKai TC"; // 新字型檔要 Herdr 重開才會載入
 const TITLE = {
   girl_0: "唐門小師妹", girl_1: "杏林仙人", girl_2: "點蒼明珠", girl_3: "飛天門", girl_4: "上官世家",
   girl_5: "奪魄幽蘭", girl_6: "裂骨魔", girl_7: "魏才女", girl_8: "錦香宮",
-  player: "唐門雜魚", brother1: "飛俠", brother2: "唐門二師兄", brother3: "唐門掌書使", brother4: "無孔不入", master: "唐門掌門",
+  player: "唐門雜魚", brother1: "飛俠", brother2: "唐門二師兄", brother3: "唐門掌書使", brother4: "無孔不入", master: "唐門掌門", special3: "蒼松劍客", special999: "縞衣劍少",
 };
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[^\p{L}\p{N}\p{Ps}\p{Pi}])+/u, "").trim();
