@@ -23,8 +23,8 @@ export const CHARS = {
   brother3: { name: "唐陞", group: "boys", z: 0.85, a: 0.488, cx: 0.47, cy: 0.43, tile: "#34483f", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
   brother4: { name: "唐惟元", group: "boys", z: 0.8, a: 0.541, cx: 0.52, cy: 0.51, tile: "#2f4650", expr: { done: "laugh1", blocked: "nervous1", idle: "gloomy2" } },
   master: { name: "唐中翎", group: "boys", z: 0.85, a: 0.618, cx: 0.50, cy: 0.38, tile: "#3a4656", expr: { done: "laugh1", blocked: "nervous1", idle: "sad1" } },
-  special3: { name: "葉雲舟", group: "boys", a: 0.624, cx: 0.46, cy: 0.41, tile: "#3b5048", expr: { done: "laugh1", blocked: "nervous1", idle: "special1" } },
-  special999: { name: "瑞笙", group: "boys", a: 0.706, cx: 0.46, cy: 0.40, tile: "#4a4458", expr: { done: "laugh2", blocked: "nervous1", idle: "close_eye" } },
+  special3: { name: "葉雲舟", group: "boys", a: 0.624, cx: 0.46, cy: 0.41, tile: "#3b5048", expr: { done: "laugh1", blocked: "nervous2", idle: "special1" } },
+  special999: { name: "瑞笙", group: "boys", a: 0.706, cx: 0.46, cy: 0.40, tile: "#4a4458", expr: { done: "laugh2", blocked: "nervous2", idle: "special1" } },
 };
 
 export const GIRLS = Object.keys(CHARS).filter((k) => CHARS[k].group === "girls");
